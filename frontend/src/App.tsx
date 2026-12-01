@@ -27,12 +27,21 @@ import PendientesRecepcionPage from './pages/PendientesRecepcionPage'
 import RolRoute from './components/RolRoute'
 import ExistenciasPage from './pages/ExistenciasPage'
 import KardexDetallePage from './pages/KardexDetallePage'
+import DisponibilidadVentaPage from './pages/DisponibilidadVentaPage'
+import VentaClientePage from './pages/VentaClientePage'
+import VentaPreciosPage from './pages/VentaPreciosPage'
+import VentasConfirmadasPage from './pages/VentasConfirmadasPage'
 
 export function InicioRoute() {
   const esAdministrador = useAuthStore((state) => state.user?.roles.includes('Administrador') ?? false)
   const esCompras = useAuthStore((state) => state.user?.roles.includes('Compras') ?? false)
   const esAlmacen = useAuthStore(s => s.user?.roles.includes('Almacen'))
-  return esAdministrador ? <AdminInicio /> : esCompras ? <Navigate to="/compras" replace /> : esAlmacen ? <Navigate to="/almacen" replace /> : <Home />
+  const esVentas = useAuthStore(s => s.user?.roles.includes('Ventas'))
+  if (esAdministrador) return <AdminInicio />
+  if (esCompras) return <Navigate to="/compras" replace />
+  if (esAlmacen) return <Navigate to="/almacen" replace />
+  if (esVentas) return <Navigate to="/ventas" replace />
+  return <Home />
 }
 
 function App() {
@@ -64,7 +73,14 @@ function App() {
               <Route path="/compras/borrador/:idOrden/productos" element={<CompraEditorPage />} />
             </Route>
 
-            <Route element={<RolRoute rol="Ventas" />}><Route path="/ventas" element={<Home />} /></Route>
+            <Route element={<RolRoute rol="Ventas" />}>
+              <Route path="/ventas" element={<VentaClientePage />} />
+              <Route path="/ventas/disponibilidad" element={<DisponibilidadVentaPage />} />
+              <Route path="/ventas/borradores/:id/cliente" element={<VentaClientePage />} />
+              <Route path="/ventas/precios/:idOrden?" element={<VentaPreciosPage />} />
+              {/* HU14 y HU15: comprobante de pago y envío a despacho. */}
+              <Route path="/ventas/confirmadas/:idVenta?" element={<VentasConfirmadasPage />} />
+            </Route>
             <Route element={<RolRoute rol="Almacen" />}>
               <Route path="/almacen" element={<PendientesRecepcionPage />} />
               <Route path="/almacen/pendientes/:id" element={<PendientesRecepcionPage />} />
