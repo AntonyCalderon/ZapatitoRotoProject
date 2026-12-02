@@ -3,6 +3,7 @@ import { autorizarRoles, requerirAutenticacion } from '../../middlewares/autoriz
 import {
   consultarDisponibilidadVenta, listarBorradoresParaPrecios, listarProductosParaPrecios, resolverPreciosBorrador
 } from './precioVenta.repository.js';
+import { confirmarVenta } from './confirmarVenta.service.js';
 
 const router = Router();
 router.use(requerirAutenticacion, autorizarRoles('Ventas'), (_req, res, next) => {
@@ -26,6 +27,17 @@ router.get('/productos/:idSku/disponibilidad', async (req, res) => {
 
 router.get('/borradores', async (req, res) => {
   res.json({ borradores: await listarBorradoresParaPrecios(req.usuario.id_usuario) });
+});
+
+router.post('/borradores/:idOrden/confirmacion', async (req, res) => {
+  const idOrden = idRuta(req.params.idOrden);
+  if (!enteroPositivo(idOrden)) return res.status(400).json({ mensaje: 'La venta indicada no es válida.' });
+  try {
+    return res.json(await confirmarVenta(idOrden, req.usuario.id_usuario));
+  } catch (error) {
+    if (error.publico) return res.status(error.status).json({ mensaje: error.message });
+    throw error;
+  }
 });
 
 function responderBorrador(status, obtenerCambio = () => undefined) {

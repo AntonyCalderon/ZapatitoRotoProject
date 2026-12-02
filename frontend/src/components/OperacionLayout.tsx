@@ -50,6 +50,10 @@ export default function OperacionLayout() {
       <div className="ops-brand"><span className="ops-brand-mark"><OpIcon name="bolsa" /></span><div>AyM Shafety<small>GESTIÓN COMERCIAL</small></div></div>
       <p className="ops-nav-caption">ESPACIO DE TRABAJO</p>
       <nav aria-label="Navegación de operaciones">
+        {user?.roles.includes('Ventas') && <NavLink to="/ventas/disponibilidad" onClick={navegar}
+          className={({ isActive }) => `ops-nav-link ${isActive ? 'is-active' : ''}`}>
+          <OpIcon name="buscar" />Stock Express
+        </NavLink>}
         {disponibles.map(m => (
           <NavLink
             key={m.ruta} to={m.ruta} end={m.rol === 'Compras' && /^\/compras\/(?:emitidas|historico)(?:\/|$)/.test(pathname) || m.rol === 'Almacen' && enOtraSeccionAlmacen || m.rol === 'Ventas'} onClick={navegar}
@@ -63,12 +67,6 @@ export default function OperacionLayout() {
           <NavLink to="/compras/historico" onClick={navegar} className={({ isActive }) => `ops-nav-link ${isActive ? 'is-active' : ''}`}><OpIcon name="reloj" />Histórico</NavLink>
         </>}
         {user?.roles.includes('Ventas') && <>
-          <NavLink to="/ventas/disponibilidad" onClick={navegar} className={({ isActive }) => `ops-nav-link ${isActive ? 'is-active' : ''}`}>
-            <OpIcon name="buscar" />Disponibilidad
-          </NavLink>
-          <NavLink to="/ventas/precios" onClick={navegar} className={({ isActive }) => `ops-nav-link ${isActive ? 'is-active' : ''}`}>
-            <OpIcon name="documento" />Precios de venta
-          </NavLink>
           <NavLink to="/ventas/confirmadas" onClick={navegar} className={({ isActive }) => `ops-nav-link ${isActive ? 'is-active' : ''}`}>
             <OpIcon name="documento" />Ventas confirmadas
           </NavLink>

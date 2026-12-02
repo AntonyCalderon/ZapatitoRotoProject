@@ -1,7 +1,7 @@
 import pool from '../../config/database.js';
 import {
   codigoDespacho, errorVentaConfirmada, formatearNumero, prepararDocumento,
-  SERIE_NOTA_CREDITO, tipoComprobante
+  SERIE_NOTA_CREDITO, tipoComprobante, validarRespaldoEstatal
 } from './comprobante.domain.js';
 
 // Estados de la tabla 12 del informe: Borrador → Pendiente → En Almacén → Despachado.
@@ -80,6 +80,7 @@ export async function listarVentasConfirmadas(idVendedor, db = pool) {
 
 function propuestaComprobante(venta) {
   try {
+    validarRespaldoEstatal(venta);
     const { tipo, serie } = tipoComprobante(venta);
     return { tipo, serie, motivo: null };
   } catch (error) {
@@ -154,6 +155,7 @@ export async function emitirComprobante({ idVenta, idUsuario, direccion }) {
       if (await comprobanteVigente(db, idVenta)) {
         throw errorVentaConfirmada(409, 'Esta venta ya tiene un comprobante emitido.', 'COMPROBANTE_YA_EMITIDO');
       }
+      validarRespaldoEstatal(venta);
       const tipo = tipoComprobante(venta);
       const direccionFinal = direccion ?? (venta.direccion?.trim() || null);
       const documento = prepararDocumento(venta, await leerLineasVenta(db, idVenta), direccionFinal);
@@ -173,6 +175,35 @@ export async function emitirComprobante({ idVenta, idUsuario, direccion }) {
   } catch (error) {
     if (error.code === '23505') {
       throw errorVentaConfirmada(409, 'Esta venta ya tiene un comprobante emitido.', 'COMPROBANTE_YA_EMITIDO');
+    }
+    throw error;
+  }
+}
+
+export async function registrarDocumentoEstatal({ idVenta, idUsuario, tipo, numero }) {
+  if (!['O/C', 'O/S'].includes(tipo) || typeof numero !== 'string' ||
+      !numero.trim() || numero.trim().length > 50) {
+    throw errorVentaConfirmada(400, 'Indica O/C u O/S y su número (máximo 50 caracteres).', 'DOCUMENTO_ESTATAL_INVALIDO');
+  }
+  try {
+    return await enTransaccion(async db => {
+      const venta = await bloquearVentaPendiente(db, idVenta, idUsuario,
+        'Solo se registra el documento de una venta pendiente.');
+      if (venta.segmento !== 'B2G') {
+        throw errorVentaConfirmada(409, 'Esta venta no requiere documento estatal.', 'DOCUMENTO_ESTATAL_NO_APLICA');
+      }
+      if (await comprobanteVigente(db, idVenta)) {
+        throw errorVentaConfirmada(409, 'El comprobante ya fue emitido.', 'COMPROBANTE_YA_EMITIDO');
+      }
+      const documento = { tipo, numero: numero.trim() };
+      await db.query(`UPDATE orden_venta SET tipo_documento_cliente = $2, numero_documento_cliente = $3
+        WHERE id_orden_venta = $1`, [idVenta, documento.tipo, documento.numero]);
+      return { documento };
+    });
+  } catch (error) {
+    if (error.code === '23505') {
+      throw errorVentaConfirmada(409, 'Ese documento estatal ya está vinculado a otra venta del cliente.',
+        'DOCUMENTO_ESTATAL_DUPLICADO');
     }
     throw error;
   }

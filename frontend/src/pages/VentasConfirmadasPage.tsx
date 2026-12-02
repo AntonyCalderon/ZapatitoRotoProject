@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { fechaCompra, OpIcon, soles } from '../components/OperacionUI'
 import {
   anularComprobante, codigoComprobante, consultarVentaConfirmada, emitirComprobante, enviarADespacho,
+  registrarDocumentoEstatal,
   listarVentasConfirmadas, MOTIVOS_NOTA_CREDITO, pdfComprobante, pdfNotaCredito,
   type EstadoVentaConfirmada, type MotivoNotaCredito,
 } from '../services/ventaConfirmadaService'
@@ -118,6 +119,8 @@ function Detalle({ vendedor, idVenta }: { vendedor: number | undefined; idVenta:
   const [accion, setAccion] = useState<Accion>(null)
   const [mensaje, setMensaje] = useState<{ titulo: string; detalle?: string } | null>(null)
   const [direccion, setDireccion] = useState<string | null>(null)
+  const [tipoDocumento, setTipoDocumento] = useState<'O/C' | 'O/S'>('O/C')
+  const [numeroDocumento, setNumeroDocumento] = useState('')
   const [motivo, setMotivo] = useState<MotivoNotaCredito>('01')
   const [sustento, setSustento] = useState('')
 
@@ -150,6 +153,13 @@ function Detalle({ vendedor, idVenta }: { vendedor: number | undefined; idVenta:
     mutationFn: () => enviarADespacho(id),
     onSuccess: ({ despacho }) => actualizar(`Orden ${despacho.codigo} enviada a Almacén`, 'La venta pasó a En Almacén.'),
   })
+  const documentoEstatal = useMutation({
+    mutationFn: () => registrarDocumentoEstatal(id, tipoDocumento, numeroDocumento),
+    onSuccess: () => {
+      actualizar('Documento estatal registrado')
+      setNumeroDocumento('')
+    },
+  })
 
   const encabezado = <div className="ops-page-heading">
     <div><p className="ops-eyebrow">VENTAS CONFIRMADAS</p>
@@ -167,7 +177,7 @@ function Detalle({ vendedor, idVenta }: { vendedor: number | undefined; idVenta:
   const vigente = comprobantes.find(c => c.estado === 'Emitido') ?? null
   const pendiente = venta.estado === 'Pendiente'
   const pares = lineas.reduce((total, linea) => total + linea.cantidad, 0)
-  const ocupado = emision.isPending || anulacion.isPending || envio.isPending
+  const ocupado = emision.isPending || anulacion.isPending || envio.isPending || documentoEstatal.isPending
   const direccionValida = direccionActual.replace(/\s+/g, ' ').trim().length >= 5
   const documentos = [
     ...comprobantes.map(c => ({ clave: 'c' + c.id_comprobante, fecha: c.fecha_emision, titulo: `${c.tipo} ${codigoComprobante(c)}`,
@@ -208,6 +218,27 @@ function Detalle({ vendedor, idVenta }: { vendedor: number | undefined; idVenta:
           : <span className="ops-muted">Pendiente de emisión</span>}</dd></div>
       </dl>
     </section>
+
+    {pendiente && venta.segmento === 'B2G' && !vigente &&
+      <section className="ops-card" aria-label="Documento estatal obligatorio">
+        <div className="ops-card-heading"><div><h2>Documento estatal obligatorio (B2G)</h2>
+          <p>Registra la O/C u O/S de la entidad antes de emitir el comprobante.</p></div></div>
+        <div className="grid gap-3 p-6 sm:grid-cols-[170px_1fr_auto] sm:items-end">
+          <label className="ops-field">Tipo de documento
+            <select value={tipoDocumento} disabled={ocupado} onChange={e => setTipoDocumento(e.target.value as 'O/C' | 'O/S')}>
+              <option value="O/C">Orden de Compra</option><option value="O/S">Orden de Servicio</option>
+            </select>
+          </label>
+          <label className="ops-field">Número de O/C u O/S
+            <input className={campo} value={numeroDocumento} maxLength={50}
+              placeholder={venta.numero_documento_cliente ?? 'Ej. OC-2026-00412'}
+              disabled={ocupado} onChange={e => setNumeroDocumento(e.target.value)} />
+          </label>
+          <button type="button" className="ops-btn" disabled={ocupado || !numeroDocumento.trim()}
+            onClick={() => documentoEstatal.mutate()}>Guardar documento</button>
+        </div>
+        {documentoEstatal.isError && <p role="alert" className="ops-alert ops-alert-error">{documentoEstatal.error.message}</p>}
+      </section>}
 
     {pendiente && !vigente && <section className="ops-card ops-emission-card" aria-label="Emitir comprobante">
       {propuesto.motivo

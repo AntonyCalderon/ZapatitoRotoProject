@@ -31,7 +31,7 @@ function idValido(id) {
 }
 
 export function validarCliente({ tipo, documento, nombre }) {
-  if (!['Gobierno Regional','Municipio','Privado','Particular'].includes(tipo)) return 'Selecciona el tipo de cliente.';
+  if (!['Estatal','Gobierno Regional','Municipio','Privado','Particular'].includes(tipo)) return 'Selecciona el tipo de cliente.';
   const particular = tipo === 'Particular';
   if (typeof documento !== 'string' || !(particular ? /^\d{8}$/ : /^\d{11}$/).test(documento))
     return particular ? 'Ingresa un DNI de 8 dígitos.' : 'Ingresa un RUC de 11 dígitos.';

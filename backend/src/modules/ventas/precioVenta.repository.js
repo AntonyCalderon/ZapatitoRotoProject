@@ -41,7 +41,10 @@ export async function consultarDisponibilidadVenta(idSku, conexion = pool) {
 
 export async function listarBorradoresParaPrecios(idVendedor, conexion = pool) {
   const { rows } = await conexion.query(`
-    SELECT v.id_orden_venta, v.fecha_creacion, c.razon_social_nombre AS cliente, tc.segmento
+    SELECT v.id_orden_venta, v.fecha_creacion, v.total::text,
+           COALESCE((SELECT SUM(d.cantidad) FROM detalle_orden_venta d
+             WHERE d.id_orden_venta = v.id_orden_venta), 0)::integer AS pares,
+           c.razon_social_nombre AS cliente, tc.segmento
     FROM orden_venta v
     JOIN cliente c ON c.id_cliente = v.id_cliente
     JOIN tipo_cliente tc ON tc.id_tipo_cliente = COALESCE(v.id_tipo_cliente,c.id_tipo_cliente)

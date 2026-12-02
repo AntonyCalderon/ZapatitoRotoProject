@@ -4,7 +4,7 @@ import { normalizarDireccion, validarAnulacion, validarId } from './comprobante.
 import { pdfComprobante } from './comprobantePdf.js';
 import {
   anularComprobante, detalleVentaConfirmada, documentoParaPdf, emitirComprobante, enviarADespacho,
-  listarVentasConfirmadas
+  listarVentasConfirmadas, registrarDocumentoEstatal
 } from './ventaConfirmada.repository.js';
 
 // HU14 (PROYEC-25) y HU15 (PROYEC-26): solo el vendedor de cada venta la ve y la opera.
@@ -30,6 +30,11 @@ const idVenta = req => validarId(req.params.id);
 router.get('/', responder(200, async req => ({ ventas: await listarVentasConfirmadas(req.usuario.id_usuario) })));
 
 router.get('/:id', responder(200, req => detalleVentaConfirmada(idVenta(req), req.usuario.id_usuario)));
+
+router.patch('/:id/documento-estatal', responder(200, req => registrarDocumentoEstatal({
+  idVenta: idVenta(req), idUsuario: req.usuario.id_usuario,
+  tipo: req.body?.tipo, numero: req.body?.numero
+})));
 
 router.post('/:id/comprobante', responder(201, req => emitirComprobante({
   idVenta: idVenta(req),

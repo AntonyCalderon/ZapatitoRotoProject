@@ -45,7 +45,7 @@ it('agrega al borrador con precio de solo lectura y muestra el motivo cuando la 
   const usuario = userEvent.setup()
   render(<QueryClientProvider client={client}><App /></QueryClientProvider>)
 
-  await usuario.click(await screen.findByRole('link', { name: 'Precios de venta' }))
+  await usuario.click(await screen.findByRole('link', { name: 'Ver borradores' }))
   await usuario.click(await screen.findByRole('link', { name: 'Abrir venta 7' }))
   await usuario.selectOptions(await screen.findByLabelText('Modelo'), '1')
   await usuario.selectOptions(screen.getByLabelText('Color'), '1')

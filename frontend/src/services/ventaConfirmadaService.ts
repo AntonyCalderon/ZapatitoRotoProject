@@ -111,6 +111,14 @@ export function consultarVentaConfirmada(id: string, signal: AbortSignal) {
   return solicitar<DetalleVentaConfirmada>('/' + encodeURIComponent(id), { signal })
 }
 
+export function registrarDocumentoEstatal(id: number, tipo: 'O/C' | 'O/S', numero: string) {
+  return solicitar<{ documento: { tipo: 'O/C' | 'O/S'; numero: string } }>(
+    `/${id}/documento-estatal`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tipo, numero }),
+    })
+}
+
 export function emitirComprobante(id: number, direccion: string) {
   return solicitar<{ comprobante: ComprobanteVenta }>(`/${id}/comprobante`, enviar({ direccion }))
 }
