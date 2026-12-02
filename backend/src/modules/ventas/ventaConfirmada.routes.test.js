@@ -42,6 +42,7 @@ function simularBase(t, { venta = ventaBase, vigente = null, previo = null, erro
     if (/FROM nota_credito n/.test(sql)) return { rows: [] };
     if (/FROM orden_despacho WHERE id_orden_venta/.test(sql)) return { rows: previo ? [previo] : [] };
     if (/^UPDATE cliente/.test(sql.trim())) return { rows: [] };
+    if (/^UPDATE orden_venta SET tipo_documento_cliente/.test(sql.trim())) return { rows: [] };
     if (/INSERT INTO correlativo_documento/.test(sql)) return { rows: [{ anio: 2026, ultimo_numero: correlativo }] };
     if (/INSERT INTO comprobante_pago/.test(sql)) {
       if (errorInsert) throw Object.assign(new Error('violación'), { code: errorInsert });
@@ -135,6 +136,43 @@ test('HU14: un cliente con DNI recibe boleta B001 y una dirección registrada no
   assert.equal(status, 201);
   assert.equal(`${cuerpo.comprobante.tipo} ${cuerpo.comprobante.serie}-${cuerpo.comprobante.numero}`, 'Boleta B001-00000001');
   assert.equal(sentencias.some(s => s.sql.startsWith('UPDATE cliente')), false);
+});
+
+test('B2G exige registrar O/C u O/S antes de emitir y guarda el respaldo sin tocar stock', async t => {
+  const { sentencias, sinMovimientos } = simularBase(t, { venta: {
+    ...ventaBase, tipo_documento_cliente: null, numero_documento_cliente: null
+  } });
+  const pedir = await levantar(t);
+  const bloqueada = await pedir('/18/comprobante', post({}));
+  assert.equal(bloqueada.status, 409);
+  assert.equal(bloqueada.cuerpo.codigo, 'DOCUMENTO_ESTATAL_REQUERIDO');
+  const guardada = await pedir('/18/documento-estatal', {
+    metodo: 'PATCH', cuerpo: { tipo: 'O/S', numero: '  OS-2026-08  ' }
+  });
+  assert.equal(guardada.status, 200);
+  assert.deepEqual(guardada.cuerpo.documento, { tipo: 'O/S', numero: 'OS-2026-08' });
+  assert.deepEqual(sentencias.find(s => s.sql.startsWith('UPDATE orden_venta SET tipo_documento_cliente')).parametros,
+    [18, 'O/S', 'OS-2026-08']);
+  sinMovimientos();
+});
+
+test('el documento estatal solo se cambia antes del comprobante y en ventas B2G', async t => {
+  const casos = [
+    [{ venta: { ...ventaBase, segmento: 'B2B' } }, 'DOCUMENTO_ESTATAL_NO_APLICA'],
+    [{ vigente: vigenteBase }, 'COMPROBANTE_YA_EMITIDO'],
+    [{ venta: { ...ventaBase, estado: 'En Almacén' } }, 'VENTA_NO_PENDIENTE']
+  ];
+  for (const [base, codigo] of casos) {
+    await t.test(codigo, async t2 => {
+      simularBase(t2, base);
+      const pedir = await levantar(t2);
+      const respuesta = await pedir('/18/documento-estatal', {
+        metodo: 'PATCH', cuerpo: { tipo: 'O/C', numero: 'OC-001' }
+      });
+      assert.equal(respuesta.status, 409);
+      assert.equal(respuesta.cuerpo.codigo, codigo);
+    });
+  }
 });
 
 test('HU14: rechaza la emisión sin dirección, fuera de Pendiente o con comprobante vigente', async t => {

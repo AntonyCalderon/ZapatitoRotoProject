@@ -15,6 +15,8 @@ export interface VentaEnBandeja {
   cliente: string
   segmento: string
   fecha_creacion: string
+  pares: number
+  total: string | null
 }
 
 interface LineaVenta extends Pick<ProductoParaVenta, 'id_sku' | 'codigo_sku' | 'modelo' | 'color' | 'talla'> {
@@ -24,7 +26,7 @@ interface LineaVenta extends Pick<ProductoParaVenta, 'id_sku' | 'codigo_sku' | '
   importe: string | null
 }
 
-export interface PreciosBorrador extends Omit<VentaEnBandeja, 'fecha_creacion'> {
+export interface PreciosBorrador extends Omit<VentaEnBandeja, 'fecha_creacion' | 'pares'> {
   lineas: LineaVenta[]
   subtotal: string | null
   igv: string | null
@@ -62,6 +64,11 @@ export async function actualizarPreciosBorrador(idOrden: string) {
 
 export async function consultarPreciosBorrador(idOrden: string, signal: AbortSignal) {
   return (await solicitar<{ borrador: PreciosBorrador }>(rutaBorrador(idOrden), { signal })).borrador
+}
+
+export async function confirmarBorradorVenta(idOrden: string) {
+  return solicitar<{ venta: { id_orden_venta: number; estado: 'Pendiente' } }>(
+    '/borradores/' + encodeURIComponent(idOrden) + '/confirmacion', { method: 'POST' })
 }
 
 export async function agregarLineaVenta(idOrden: string, idSku: number, cantidad: number) {

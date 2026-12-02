@@ -40,7 +40,7 @@ it('consulta un SKU desde Ventas, actualiza el disponible y muestra Sin stock', 
     }
     throw new Error('Ruta no esperada: ' + url)
   })
-  await usuario.click(await screen.findByRole('link', { name: 'Disponibilidad' }))
+  await usuario.click(await screen.findByRole('link', { name: 'Stock Express' }))
   await usuario.selectOptions(await screen.findByLabelText('Producto (SKU)'), '4')
   expect(await screen.findByText('Disponible: 5 pares')).toBeInTheDocument()
   const consultar = screen.getByRole('button', { name: 'Consultar disponibilidad' })
@@ -60,7 +60,7 @@ it('exige los datos B2G, recupera un cliente y abre su borrador en precios', asy
     if (url === api + '/clientes/20999999000') return Response.json({ cliente: null })
     if (url === api + '/clientes/20999999001') return Response.json({ cliente })
     if (url === api + '/borradores' && config?.method === 'POST') {
-      expect(JSON.parse(config.body as string)).toEqual(cliente)
+      expect(JSON.parse(config.body as string)).toEqual({ ...cliente, tipo: 'Estatal' })
       return Response.json({ id_orden_venta: 7 }, { status: 201 })
     }
     if (url === api + '/precios/borradores/7') return Response.json({ borrador })
@@ -73,8 +73,8 @@ it('exige los datos B2G, recupera un cliente y abre su borrador en precios', asy
 
   const tipo = await screen.findByLabelText('Tipo de cliente')
   expect(within(tipo).getAllByRole('option').map(el => el.textContent))
-    .toEqual(['Seleccionar tipo', 'Gobierno Regional', 'Municipio', 'Privado', 'Particular'])
-  await usuario.selectOptions(tipo, 'Gobierno Regional')
+    .toEqual(['Seleccionar tipo', 'Gobierno Regional o Municipio (B2G)', 'Privado (B2B)', 'Particular (B2C)'])
+  await usuario.selectOptions(tipo, 'Estatal')
   const guardar = screen.getByRole('button', { name: 'Guardar y continuar a precios' })
   await usuario.click(guardar)
   expect(await screen.findByRole('alert')).toHaveTextContent('RUC de 11 dígitos')

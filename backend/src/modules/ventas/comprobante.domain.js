@@ -24,6 +24,17 @@ export function tipoComprobante({ tipo_documento: tipo, numero_documento: numero
     'DOCUMENTO_CLIENTE_INVALIDO');
 }
 
+export function validarRespaldoEstatal(venta) {
+  if (venta.segmento !== 'B2G') return;
+  if (!['O/C', 'O/S'].includes(venta.tipo_documento_cliente) ||
+      typeof venta.numero_documento_cliente !== 'string' ||
+      !venta.numero_documento_cliente.trim()) {
+    throw errorVentaConfirmada(409,
+      'Registra la O/C u O/S de la entidad pública antes de emitir el comprobante.',
+      'DOCUMENTO_ESTATAL_REQUERIDO');
+  }
+}
+
 // RN-04: cada serie tiene su propio correlativo de 8 dígitos, por ejemplo F001-00000001.
 export function formatearNumero(numero) {
   if (!Number.isSafeInteger(numero) || numero < 1 || numero > 99_999_999) {

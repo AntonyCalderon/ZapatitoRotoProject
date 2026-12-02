@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { fechaCompra, OpIcon, soles } from '../components/OperacionUI'
 import {
-  actualizarPreciosBorrador, agregarLineaVenta, consultarPreciosBorrador, listarBorradoresVenta, listarProductosVenta, quitarLineaVenta,
+  actualizarPreciosBorrador, agregarLineaVenta, confirmarBorradorVenta, consultarPreciosBorrador, listarBorradoresVenta, listarProductosVenta, quitarLineaVenta,
   type PreciosBorrador, type ProductoParaVenta,
 } from '../services/precioVentaService'
 import { useAuthStore } from '../store/authStore'
@@ -19,7 +19,8 @@ function BandejaPrecios({ vendedor }: { vendedor: number | undefined }) {
   })
 
   return <>
-    <div className="ops-page-heading"><h1>Precios de venta</h1></div>
+    <div className="ops-page-heading"><h1>Borradores guardados</h1>
+      <Link className="ops-btn ops-btn-primary" to="/ventas">Nueva venta</Link></div>
     <section className="ops-card" aria-labelledby="borradores-venta">
       <div className="ops-card-heading">
         <div className="ops-section-title">
@@ -37,12 +38,13 @@ function BandejaPrecios({ vendedor }: { vendedor: number | undefined }) {
       </div>}
       {!!consulta.data?.length && <div className="ops-table-scroll">
         <table className="ops-table" aria-label="Borradores de venta">
-          <thead><tr><th>Borrador</th><th>Cliente</th><th>Segmento</th><th>Creado</th><th>Acción</th></tr></thead>
+          <thead><tr><th>Borrador</th><th>Cliente</th><th>Tipo</th><th>Pares</th><th>Total</th><th>Creado</th><th>Acción</th></tr></thead>
           <tbody>{consulta.data.map(venta => <tr key={venta.id_orden_venta}>
             <td>#{venta.id_orden_venta}</td><td>{venta.cliente}</td><td>{venta.segmento}</td>
+            <td>{venta.pares}</td><td>{soles(venta.total)}</td>
             <td>{fechaCompra(venta.fecha_creacion)}</td>
             <td><Link className="ops-btn ops-btn-small" aria-label={`Abrir venta ${venta.id_orden_venta}`}
-              to={`${rutaPrecios}/${venta.id_orden_venta}`}>Abrir</Link></td>
+              to={`${rutaPrecios}/${venta.id_orden_venta}`}>Continuar</Link></td>
           </tr>)}</tbody>
         </table>
       </div>}
@@ -122,6 +124,7 @@ type CambioVenta =
 
 function EditorPrecios({ vendedor, idOrden }: { vendedor: number | undefined; idOrden: string }) {
   const client = useQueryClient()
+  const navigate = useNavigate()
   const claveBorrador = ['ventas', vendedor, 'precios', idOrden]
   const productos = useQuery({
     queryKey: ['ventas', vendedor, 'productos'],
@@ -142,6 +145,13 @@ function EditorPrecios({ vendedor, idOrden }: { vendedor: number | undefined; id
     onMutate: () => client.cancelQueries({ queryKey: claveBorrador }),
     onSuccess: borrador => client.setQueryData(claveBorrador, borrador),
     onSettled: () => { void productos.refetch() },
+  })
+  const confirmacion = useMutation({
+    mutationFn: () => confirmarBorradorVenta(idOrden),
+    onSuccess: async ({ venta }) => {
+      await client.invalidateQueries({ queryKey: ['ventas', vendedor] })
+      navigate(`/ventas/confirmadas/${venta.id_orden_venta}`)
+    },
   })
   const venta = consulta.data
 
@@ -202,6 +212,15 @@ function EditorPrecios({ vendedor, idOrden }: { vendedor: number | undefined; id
           <div>IGV <strong>{soles(venta.igv)}</strong></div>
           <div className="ops-grand-total">Total <strong>{soles(venta.total)}</strong></div>
         </div>
+      </div>
+      <div className="ops-card-actions">
+        {confirmacion.isError && <p role="alert" className="ops-alert ops-alert-error">{confirmacion.error.message}</p>}
+        <button type="button" className="ops-btn ops-btn-primary"
+          disabled={cambio.isPending || confirmacion.isPending || venta.lineas.length === 0 ||
+            venta.total === null || venta.lineas.some(linea => Boolean(linea.motivo))}
+          onClick={() => confirmacion.mutate()}>
+          {confirmacion.isPending ? 'Confirmando…' : 'Confirmar venta y continuar'}
+        </button>
       </div>
     </section>}
   </>

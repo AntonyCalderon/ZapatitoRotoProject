@@ -27,8 +27,13 @@ function ventaInicial(): DetalleVentaConfirmada {
   }
 }
 
-function abrir(rol: string, pagina: string) {
+function abrir(rol: string, pagina: string, { sinDocumento = false } = {}) {
   const estado = ventaInicial()
+  if (sinDocumento) {
+    estado.venta.tipo_documento_cliente = null
+    estado.venta.numero_documento_cliente = null
+    estado.comprobante_propuesto.motivo = 'Registra la O/C u O/S antes de emitir.'
+  }
   let numero = 3
   const enviados: { url: string; cuerpo: unknown }[] = []
   window.history.replaceState(null, '', pagina)
@@ -36,7 +41,7 @@ function abrir(rol: string, pagina: string) {
     if (url === '/api/auth/me') {
       return Response.json({ usuario: { id_usuario: 1, nombre: 'Usuario de prueba', correo: 'usuario@example.com', roles: [rol], debe_cambiar_password: false } })
     }
-    if (init?.method === 'POST') enviados.push({ url, cuerpo: init.body ? JSON.parse(String(init.body)) : undefined })
+    if (init?.method === 'POST' || init?.method === 'PATCH') enviados.push({ url, cuerpo: init.body ? JSON.parse(String(init.body)) : undefined })
     if (url === api) {
       const vigente = estado.comprobantes.find(c => c.estado === 'Emitido')
       return Response.json({ ventas: [{
@@ -47,6 +52,13 @@ function abrir(rol: string, pagina: string) {
       }] })
     }
     if (url === `${api}/18`) return Response.json(structuredClone(estado))
+    if (url === `${api}/18/documento-estatal` && init?.method === 'PATCH') {
+      const documento = JSON.parse(String(init.body))
+      estado.venta.tipo_documento_cliente = documento.tipo
+      estado.venta.numero_documento_cliente = documento.numero
+      estado.comprobante_propuesto.motivo = null
+      return Response.json({ documento })
+    }
     if (url === `${api}/18/comprobante`) {
       const { direccion } = JSON.parse(String(init?.body))
       estado.venta.direccion = direccion
@@ -97,6 +109,19 @@ it('Ventas abre la bandeja desde el menú y entra al detalle de la venta', async
   expect(fila).toHaveTextContent('Pendiente')
   await usuario.click(within(fila).getByRole('link', { name: 'Abrir venta 18' }))
   expect(await screen.findByRole('heading', { name: 'Venta #18' })).toBeInTheDocument()
+})
+
+it('B2G registra el documento estatal antes de habilitar la emisión', async () => {
+  const usuario = userEvent.setup()
+  const { enviados } = abrir('Ventas', '/ventas/confirmadas/18', { sinDocumento: true })
+  expect(await screen.findByText('Documento estatal obligatorio (B2G)')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Revisar y emitir comprobante' })).not.toBeInTheDocument()
+  await usuario.selectOptions(screen.getByLabelText('Tipo de documento'), 'O/S')
+  await usuario.type(screen.getByLabelText('Número de O/C u O/S'), 'OS-2026-08')
+  await usuario.click(screen.getByRole('button', { name: 'Guardar documento' }))
+  expect(await screen.findByText('Documento estatal registrado')).toBeInTheDocument()
+  expect(enviados).toContainEqual({ url: `${api}/18/documento-estatal`, cuerpo: { tipo: 'O/S', numero: 'OS-2026-08' } })
+  expect(await screen.findByRole('button', { name: 'Revisar y emitir comprobante' })).toBeInTheDocument()
 })
 
 it('HU14 y HU15: pide la dirección, emite la factura y recién entonces permite enviar a Almacén', async () => {
