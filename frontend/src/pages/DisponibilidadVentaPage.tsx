@@ -1,62 +1,71 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { OpIcon } from '../components/OperacionUI'
-import { consultarDisponibilidadVenta, listarProductosVenta } from '../services/precioVentaService'
+import { listarProductosVenta } from '../services/precioVentaService'
 import { useAuthStore } from '../store/authStore'
 import { formatearTalla } from '../utils/lineasCompra'
 
 export default function DisponibilidadVentaPage() {
   const vendedor = useAuthStore(s => s.user?.id_usuario)
-  const [idSku, setIdSku] = useState('')
+  const [busqueda, setBusqueda] = useState('')
+  const [talla, setTalla] = useState('')
   const catalogo = useQuery({
     queryKey: ['ventas', vendedor, 'productos'],
     queryFn: ({ signal }) => listarProductosVenta(signal),
-  })
-  const consulta = useQuery({
-    queryKey: ['ventas', vendedor, 'disponibilidad', idSku],
-    queryFn: ({ signal }) => consultarDisponibilidadVenta(idSku, signal),
-    enabled: Boolean(idSku),
     retry: false,
   })
-  const producto = consulta.data
+  const tallas = useMemo(() => Array.from(new Set(catalogo.data?.map(p => p.talla) ?? []))
+    .sort((a, b) => Number(a) - Number(b)), [catalogo.data])
+  const productos = useMemo(() => {
+    const texto = busqueda.trim().toLocaleLowerCase('es')
+    return (catalogo.data ?? []).filter(p =>
+      (!texto || p.modelo.toLocaleLowerCase('es').includes(texto) || p.codigo_sku.toLocaleLowerCase('es').includes(texto)) &&
+      (!talla || p.talla === talla))
+  }, [catalogo.data, busqueda, talla])
 
   return <>
-    <div className="ops-page-heading"><h1>Disponibilidad de productos</h1></div>
-    <section className="ops-card" aria-labelledby="consultar-stock">
-      <div className="ops-card-heading">
-        <div className="ops-section-title">
-          <span className="ops-section-icon"><OpIcon name="buscar" /></span>
-          <h2 id="consultar-stock">Consultar stock por SKU</h2>
-        </div>
+    <div className="ops-page-heading"><div><p className="ops-eyebrow">Consulta rápida</p><h1>Stock Express</h1></div>
+      <button type="button" className="ops-btn" disabled={catalogo.isFetching}
+        onClick={() => void catalogo.refetch()}>{catalogo.isFetching ? 'Actualizando…' : 'Actualizar stock'}</button>
+    </div>
+    <section className="ops-card p-5" aria-label="Buscar productos">
+      <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+        <label className="ops-field">Buscar por modelo o código SKU
+          <input className="mt-2 block w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+            type="search" value={busqueda} placeholder="Escribe el modelo o código SKU"
+            onChange={e => setBusqueda(e.target.value)} />
+        </label>
+        <label className="ops-field">Filtrar por talla
+          <select value={talla} onChange={e => setTalla(e.target.value)}>
+            <option value="">Todas las tallas</option>
+            {tallas.map(t => <option key={t} value={t}>{formatearTalla(t)}</option>)}
+          </select>
+        </label>
       </div>
-      <div className="grid gap-4 p-6">
-        {catalogo.isPending && <p role="status">Cargando catálogo…</p>}
-        {catalogo.isError && <p role="alert" className="ops-alert ops-alert-error">{catalogo.error.message}
-          <button type="button" className="ops-text-button" onClick={() => void catalogo.refetch()}>Reintentar</button>
-        </p>}
-        {catalogo.data?.length === 0 && <p>No hay productos activos en el catálogo.</p>}
-        {!!catalogo.data?.length && <div className="flex flex-wrap items-end gap-3">
-          <label className="ops-field min-w-0 grow">Producto (SKU)
-            <select value={idSku} onChange={e => setIdSku(e.target.value)}>
-              <option value="">Elegir un producto</option>
-              {catalogo.data.map(p => <option value={p.id_sku} key={p.id_sku}>
-                {p.codigo_sku} · {p.modelo} · {p.color} · {formatearTalla(p.talla)}
-              </option>)}
-            </select>
-          </label>
-          <button className="ops-btn ops-btn-primary" type="button" disabled={!idSku || consulta.isFetching}
-            onClick={() => void consulta.refetch()}>Consultar disponibilidad</button>
-        </div>}
-        {idSku && consulta.isFetching && <p role="status">Consultando disponibilidad…</p>}
-        {consulta.isError && !consulta.isFetching && <p role="alert" className="ops-alert ops-alert-error">{consulta.error.message}</p>}
-        {producto && !consulta.isError && !consulta.isFetching &&
-          <div className="rounded-lg border border-indigo-100 bg-indigo-50 p-4" role="status">
-            <p className="text-sm text-slate-700">{producto.codigo_sku}</p>
-            <p className="mt-1 text-xl font-semibold text-slate-900">
-              {producto.disponible > 0 ? `Disponible: ${producto.disponible} ${producto.disponible === 1 ? 'par' : 'pares'}` : 'Sin stock'}
-            </p>
-          </div>}
-      </div>
+    </section>
+    <section className="ops-card mt-4" aria-label="Resultados de Stock Express">
+      <div className="ops-card-heading"><div className="ops-section-title"><OpIcon name="buscar" />
+        <h2>{productos.length} {productos.length === 1 ? 'variante' : 'variantes'}</h2></div></div>
+      {catalogo.isPending && <p role="status" className="ops-loading">Consultando stock…</p>}
+      {catalogo.isError && <p role="alert" className="ops-alert ops-alert-error">
+        {catalogo.error.message} <button type="button" className="ops-text-button"
+          onClick={() => void catalogo.refetch()}>Reintentar</button></p>}
+      {catalogo.isSuccess && productos.length === 0 && <div className="ops-empty-state">
+        <h3>No hay productos que coincidan</h3><p>Prueba con otro modelo, código o talla.</p>
+      </div>}
+      {productos.length > 0 && <div className="ops-table-scroll"><table className="ops-table" aria-label="Stock de productos">
+        <thead><tr><th>Código SKU</th><th>Modelo</th><th>Color</th><th>Talla</th>
+          <th className="ops-number">Stock físico</th><th className="ops-number">Disponible para vender</th></tr></thead>
+        <tbody>{productos.map(p => <tr key={p.id_sku}>
+          <td><strong>{p.codigo_sku}</strong></td><td>{p.modelo}</td><td>{p.color}</td><td>{formatearTalla(p.talla)}</td>
+          <td className="ops-number"><strong>{p.stock_fisico} pares</strong></td>
+          <td className="ops-number"><strong className={p.disponible === 0 ? 'text-red-600' : p.disponible <= 5 ? 'text-amber-600' : 'text-emerald-700'}>
+            {p.disponible} pares</strong></td>
+        </tr>)}</tbody>
+      </table></div>}
+      <p className="border-t border-slate-200 px-5 py-4 text-xs text-slate-500">
+        Disponible para vender = stock físico − pares comprometidos. El stock físico cambia cuando Almacén registra la salida.
+      </p>
     </section>
   </>
 }

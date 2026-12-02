@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import App from '../App'
@@ -7,7 +7,7 @@ import { useAuthStore } from '../store/authStore'
 
 const producto = {
   id_sku: 4, codigo_sku: 'THR-NEG-40', id_modelo: 1, modelo: 'Threshold',
-  id_color: 1, color: 'Negro', id_talla: 1, talla: '40.0', disponible: 5,
+  id_color: 1, color: 'Negro', id_talla: 1, talla: '40.0', stock_fisico: 8, disponible: 5,
 }
 const api = '/api/ventas'
 
@@ -31,23 +31,30 @@ afterEach(() => {
   useAuthStore.setState({ user: null })
 })
 
-it('consulta un SKU desde Ventas, actualiza el disponible y muestra Sin stock', async () => {
+it('Stock Express busca por modelo y talla, distingue stock físico y actualiza disponibilidad', async () => {
   const disponibilidades = [5, 2, 0]
   const usuario = abrir('/ventas', url => {
-    if (url === api + '/precios/productos') return Response.json({ productos: [producto] })
-    if (url === api + '/precios/productos/4/disponibilidad') {
-      return Response.json({ producto: { ...producto, disponible: disponibilidades.shift() } })
-    }
+    if (url === api + '/precios/productos') return Response.json({ productos: [
+      { ...producto, disponible: disponibilidades.shift() ?? 0 },
+      { ...producto, id_sku: 5, codigo_sku: 'COL-MAR-41', modelo: 'Colorado', talla: '41.0' }
+    ] })
     throw new Error('Ruta no esperada: ' + url)
   })
   await usuario.click(await screen.findByRole('link', { name: 'Stock Express' }))
-  await usuario.selectOptions(await screen.findByLabelText('Producto (SKU)'), '4')
-  expect(await screen.findByText('Disponible: 5 pares')).toBeInTheDocument()
-  const consultar = screen.getByRole('button', { name: 'Consultar disponibilidad' })
-  await usuario.click(consultar)
-  expect(await screen.findByText('Disponible: 2 pares')).toBeInTheDocument()
-  await usuario.click(consultar)
-  expect(await screen.findByText('Sin stock')).toBeInTheDocument()
+  const tabla = await screen.findByRole('table', { name: 'Stock de productos' })
+  const fila = within(tabla).getByRole('row', { name: /THR-NEG-40/ })
+  expect(fila).toHaveTextContent('8 pares')
+  expect(fila).toHaveTextContent('5 pares')
+  await usuario.type(screen.getByRole('searchbox', { name: 'Buscar por modelo o código SKU' }), 'Thres')
+  expect(within(tabla).queryByText('COL-MAR-41')).not.toBeInTheDocument()
+  await usuario.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por talla' }), '41.0')
+  expect(screen.getByText('No hay productos que coincidan')).toBeInTheDocument()
+  await usuario.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por talla' }), '40.0')
+  await usuario.click(screen.getByRole('button', { name: 'Actualizar stock' }))
+  await waitFor(() => expect(within(screen.getByRole('table', { name: 'Stock de productos' }))
+    .getByRole('row', { name: /THR-NEG-40/ })).toHaveTextContent('2 pares'))
+  expect(within(screen.getByRole('table', { name: 'Stock de productos' }))
+    .getByRole('row', { name: /THR-NEG-40/ })).toHaveTextContent('8 pares')
 })
 
 it('exige los datos B2G, recupera un cliente y abre su borrador en precios', async () => {

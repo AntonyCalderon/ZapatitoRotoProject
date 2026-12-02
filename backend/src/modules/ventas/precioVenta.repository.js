@@ -18,6 +18,7 @@ const desdeCatalogo = `
 const stockDisponible = 'GREATEST(COALESCE(s.cantidad_actual, 0) - COALESCE(reservado.cantidad, 0), 0)::integer';
 const columnasProducto = `p.id_sku, p.codigo_sku, m.id_modelo, m.nombre_modelo AS modelo,
   co.id_color, co.nombre_color AS color, t.id_talla, t.numero_talla::text AS talla,
+  COALESCE(s.cantidad_actual, 0)::integer AS stock_fisico,
   ${stockDisponible} AS disponible`;
 
 const errorVenta = (status, mensaje) => Object.assign(new Error(mensaje), { status, publico: true });

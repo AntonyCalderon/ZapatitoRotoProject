@@ -21,5 +21,6 @@ test('HU15 RN-08: una venta En Almacén sigue reservando sus pares hasta la sali
   const conexion = { query: async sql => { consulta = sql; return { rows: [] }; } };
   await consultarDisponibilidadVenta(1, conexion);
   assert.match(consulta, /v\.estado IN \('Pendiente', 'En Almacén'\)/);
+  assert.match(consulta, /COALESCE\(s\.cantidad_actual, 0\)::integer AS stock_fisico/);
   assert.doesNotMatch(consulta, /'Borrador'/);
 });
