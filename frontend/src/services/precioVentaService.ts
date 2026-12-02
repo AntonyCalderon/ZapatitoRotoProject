@@ -7,6 +7,7 @@ export interface ProductoParaVenta {
   color: string
   id_talla: number
   talla: string
+  stock_fisico: number
   disponible: number
 }
 
