@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
+import { EditorPrecios } from './VentaPreciosPage'
 
 interface Cliente { tipo: string; nombre: string; documento: string }
 const tipos = [
@@ -29,6 +30,7 @@ function Formulario({ inicial, id, vendedor }: { inicial?: Cliente; id?: string;
   const [nombre, setNombre] = useState(inicial?.nombre ?? '')
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [guardado, setGuardado] = useState(false)
   const particular = tipo === 'Particular'
   const etiqueta = particular ? 'Nombre' : tipo === 'Privado' ? 'Razón social' : 'Entidad estatal'
   const valido = Boolean(tipo) && (particular ? /^\d{8}$/ : /^\d{11}$/).test(documento)
@@ -38,6 +40,10 @@ function Formulario({ inicial, id, vendedor }: { inicial?: Cliente; id?: string;
     enabled: valido, retry: false
   })
   const existente = valido ? busqueda.data?.cliente : null
+  const tipoInicial = ['Gobierno Regional', 'Municipio'].includes(inicial?.tipo ?? '') ? 'Estatal' : inicial?.tipo
+  const clienteModificado = Boolean(id && inicial && (
+    tipo !== tipoInicial || documento !== inicial.documento || (existente?.nombre ?? nombre) !== inicial.nombre
+  ))
   async function guardar(evento: FormEvent) {
     evento.preventDefault()
     if (ocupado) return
@@ -56,31 +62,43 @@ function Formulario({ inicial, id, vendedor }: { inicial?: Cliente; id?: string;
         body: JSON.stringify({ tipo, documento, nombre: nombreCliente })
       })
       await cache.invalidateQueries({ queryKey: ['ventas'] })
-      navigate('/ventas/precios/' + orden.id_orden_venta)
+      if (id) setGuardado(true)
+      else navigate('/ventas/borradores/' + orden.id_orden_venta + '/cliente')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar el borrador.')
     } finally { setOcupado(false) }
   }
-  return <><div className="ops-page-heading"><div><p className="ops-eyebrow">Ventas</p>
-    <h1>{id ? 'Cliente del borrador #' + id : 'Nueva venta'}</h1></div>
+  return <div className="mx-auto w-full max-w-6xl"><div className="ops-page-heading"><div><p className="ops-eyebrow">Ventas</p>
+    <h1>{id ? 'Borrador de venta #' + id : 'Nueva venta'}</h1>
+    <p>Registra el cliente, selecciona productos y revisa el precio antes de confirmar.</p></div>
     <Link className="ops-btn" to="/ventas/precios">Ver borradores</Link></div>
-    <form className="ops-card" onSubmit={guardar} noValidate><div className="ops-card-heading"><h2>Datos del cliente</h2></div>
-      <fieldset className="grid gap-4 p-6" disabled={ocupado}>
-        <label className="ops-field">Tipo de cliente<select required value={tipo} onChange={e => { setTipo(e.target.value); setError('') }}>
+    <form className="ops-card mb-5" onSubmit={guardar} noValidate><div className="ops-card-heading"><h2>Datos del cliente</h2>
+      {id && <span className="ops-badge ops-badge-draft">Borrador</span>}</div>
+      <fieldset className="grid gap-4 p-6 sm:grid-cols-2" disabled={ocupado}>
+        <label className="ops-field sm:col-span-2">Tipo de cliente<select required value={tipo} onChange={e => { setTipo(e.target.value); setError(''); setGuardado(false) }}>
           <option value="">Seleccionar tipo</option>{tipos.map(t => <option key={t.valor} value={t.valor}>{t.etiqueta}</option>)}</select></label>
         {tipo && <><label className="ops-field">{particular ? 'DNI (8 dígitos)' : 'RUC (11 dígitos)'}
           <input className={campo} required inputMode="numeric" pattern={particular ? '[0-9]{8}' : '[0-9]{11}'} value={documento}
-            onChange={e => { setDocumento(e.target.value); setNombre(''); setError('') }} /></label>
-          {valido && busqueda.isFetching && <p role="status">Buscando cliente…</p>}
-          {valido && busqueda.isError && <div role="alert">No se pudo buscar el documento. <button type="button" onClick={() => void busqueda.refetch()}>Reintentar</button></div>}
-          {valido && busqueda.isSuccess && <><p role="status">{existente ? `Cliente registrado · ${existente.tipo}` : 'Cliente nuevo'}</p>
-            <label className="ops-field">{etiqueta}<input className={campo} required maxLength={180} value={existente?.nombre ?? nombre}
-              readOnly={Boolean(existente)} onChange={e => { setNombre(e.target.value); setError('') }} /></label></>}
+            onChange={e => { setDocumento(e.target.value); setNombre(''); setError(''); setGuardado(false) }} /></label>
+          {valido && busqueda.isSuccess && <label className="ops-field">{etiqueta}
+            <input className={campo} required maxLength={180} value={existente?.nombre ?? nombre}
+              readOnly={Boolean(existente)} onChange={e => { setNombre(e.target.value); setError(''); setGuardado(false) }} /></label>}
+          {valido && busqueda.isFetching && <p role="status" className="sm:col-span-2">Buscando cliente…</p>}
+          {valido && busqueda.isError && <div role="alert" className="sm:col-span-2">No se pudo buscar el documento. <button type="button" onClick={() => void busqueda.refetch()}>Reintentar</button></div>}
+          {valido && busqueda.isSuccess && <p role="status" className="text-sm text-slate-500 sm:col-span-2">{existente ? `Cliente registrado · ${existente.tipo}` : 'Cliente nuevo'}</p>}
         </>}
-        {error && <p className="ops-alert ops-alert-error" role="alert">{error}</p>}
-        <button className="ops-btn ops-btn-primary" disabled={ocupado || (valido && !busqueda.isSuccess)}>
-          {ocupado ? 'Guardando…' : 'Guardar y continuar a precios'}</button>
-      </fieldset></form></>
+        {error && <p className="ops-alert ops-alert-error sm:col-span-2" role="alert">{error}</p>}
+        {guardado && <p role="status" className="text-sm text-emerald-700 sm:col-span-2">Datos del cliente guardados.</p>}
+        <div className="flex justify-end sm:col-span-2"><button className="ops-btn ops-btn-primary" disabled={ocupado || (valido && !busqueda.isSuccess)}>
+          {ocupado ? 'Guardando…' : id ? 'Guardar cliente' : 'Continuar a productos'}</button></div>
+      </fieldset></form>
+    {id && !clienteModificado ? <EditorPrecios key={id} idOrden={id} vendedor={vendedor} /> :
+      <section className="ops-card" aria-label="Productos y precio sugerido">
+        <div className="ops-card-heading"><h2>Productos y precio sugerido</h2></div>
+        <div className="ops-empty-state"><p>{id ? 'Guarda los cambios del cliente antes de continuar.' :
+          'Guarda los datos del cliente para elegir modelo, color, talla y cantidad.'}</p></div>
+      </section>}
+  </div>
 }
 
 export default function VentaClientePage() {

@@ -27,6 +27,8 @@ it('agrega al borrador con precio de solo lectura y muestra el motivo cuando la 
     } })
     if (ruta === api + '/borradores') return Response.json({ borradores: [borrador] })
     if (ruta === api + '/borradores/7') return Response.json({ borrador })
+    if (ruta === '/api/ventas/borradores/7/cliente') return Response.json({ tipo: 'Privado', documento: '20123456789', nombre: 'Cliente de prueba' })
+    if (ruta === '/api/ventas/clientes/20123456789') return Response.json({ cliente: { tipo: 'Privado', documento: '20123456789', nombre: 'Cliente de prueba' } })
     if (ruta === api + '/productos') return Response.json({ productos: [producto] })
     if (ruta === api + '/borradores/7/lineas' && config?.method === 'POST') {
       const envio = JSON.parse(config.body as string)

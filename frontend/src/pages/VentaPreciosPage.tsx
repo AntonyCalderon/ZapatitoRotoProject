@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { fechaCompra, OpIcon, soles } from '../components/OperacionUI'
 import {
   actualizarPreciosBorrador, agregarLineaVenta, confirmarBorradorVenta, consultarPreciosBorrador, listarBorradoresVenta, listarProductosVenta, quitarLineaVenta,
@@ -18,7 +18,7 @@ function BandejaPrecios({ vendedor }: { vendedor: number | undefined }) {
     queryFn: ({ signal }) => listarBorradoresVenta(signal),
   })
 
-  return <>
+  return <div className="mx-auto w-full max-w-6xl">
     <div className="ops-page-heading"><h1>Borradores guardados</h1>
       <Link className="ops-btn ops-btn-primary" to="/ventas">Nueva venta</Link></div>
     <section className="ops-card" aria-labelledby="borradores-venta">
@@ -44,12 +44,12 @@ function BandejaPrecios({ vendedor }: { vendedor: number | undefined }) {
             <td>{venta.pares}</td><td>{soles(venta.total)}</td>
             <td>{fechaCompra(venta.fecha_creacion)}</td>
             <td><Link className="ops-btn ops-btn-small" aria-label={`Abrir venta ${venta.id_orden_venta}`}
-              to={`${rutaPrecios}/${venta.id_orden_venta}`}>Continuar</Link></td>
+              to={`/ventas/borradores/${venta.id_orden_venta}/cliente`}>Continuar</Link></td>
           </tr>)}</tbody>
         </table>
       </div>}
     </section>
-  </>
+  </div>
 }
 
 function SelectorProducto({ productos, ocupado, agregar }: {
@@ -122,7 +122,7 @@ type CambioVenta =
   | { tipo: 'agregar'; idSku: number; cantidad: number }
   | { tipo: 'quitar'; idSku: number }
 
-function EditorPrecios({ vendedor, idOrden }: { vendedor: number | undefined; idOrden: string }) {
+export function EditorPrecios({ vendedor, idOrden }: { vendedor: number | undefined; idOrden: string }) {
   const client = useQueryClient()
   const navigate = useNavigate()
   const claveBorrador = ['ventas', vendedor, 'precios', idOrden]
@@ -156,13 +156,6 @@ function EditorPrecios({ vendedor, idOrden }: { vendedor: number | undefined; id
   const venta = consulta.data
 
   return <>
-    <div className="ops-page-heading">
-      <h1>Precios del borrador #{idOrden}</h1>
-      <div className="flex flex-wrap gap-2">
-        <Link className="ops-btn" to={`/ventas/borradores/${idOrden}/cliente`}>Cambiar cliente</Link>
-        <Link className="ops-btn" to={rutaPrecios}>Volver a borradores</Link>
-      </div>
-    </div>
     {consulta.isPending && <p role="status" className="ops-loading">Cargando venta…</p>}
     {consulta.isError && <p role="alert" className="ops-alert ops-alert-error">{consulta.error.message}
       <button className="ops-text-button" onClick={() => void consulta.refetch()}>Reintentar</button>
@@ -171,7 +164,7 @@ function EditorPrecios({ vendedor, idOrden }: { vendedor: number | undefined; id
       <div className="ops-card-heading">
         <div className="ops-section-title">
           <span className="ops-section-icon"><OpIcon name="ventas" /></span>
-          <div><h2 id="detalle-venta">Productos de la venta</h2><p>{venta.cliente} · {venta.segmento}</p></div>
+          <div><h2 id="detalle-venta">Productos y precio sugerido</h2><p>{venta.cliente} · {venta.segmento}</p></div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="ops-badge ops-badge-draft">Borrador</span>
@@ -215,6 +208,7 @@ function EditorPrecios({ vendedor, idOrden }: { vendedor: number | undefined; id
       </div>
       <div className="ops-card-actions">
         {confirmacion.isError && <p role="alert" className="ops-alert ops-alert-error">{confirmacion.error.message}</p>}
+        <Link className="ops-btn" to={rutaPrecios}>Guardar borrador</Link>
         <button type="button" className="ops-btn ops-btn-primary"
           disabled={cambio.isPending || confirmacion.isPending || venta.lineas.length === 0 ||
             venta.total === null || venta.lineas.some(linea => Boolean(linea.motivo))}
@@ -230,6 +224,6 @@ export default function VentaPreciosPage() {
   const vendedor = useAuthStore(s => s.user?.id_usuario)
   const { idOrden } = useParams()
   return idOrden
-    ? <EditorPrecios key={idOrden} vendedor={vendedor} idOrden={idOrden} />
+    ? <Navigate to={`/ventas/borradores/${idOrden}/cliente`} replace />
     : <BandejaPrecios vendedor={vendedor} />
 }

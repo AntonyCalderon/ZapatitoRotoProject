@@ -70,6 +70,7 @@ it('exige los datos B2G, recupera un cliente y abre su borrador en precios', asy
       expect(JSON.parse(config.body as string)).toEqual({ ...cliente, tipo: 'Estatal' })
       return Response.json({ id_orden_venta: 7 }, { status: 201 })
     }
+    if (url === api + '/borradores/7/cliente') return Response.json(cliente)
     if (url === api + '/precios/borradores/7') return Response.json({ borrador })
     if (url === api + '/precios/productos') return Response.json({ productos: [producto] })
     if (url === api + '/precios/borradores/7/recalcular' && config?.method === 'POST') {
@@ -82,7 +83,7 @@ it('exige los datos B2G, recupera un cliente y abre su borrador en precios', asy
   expect(within(tipo).getAllByRole('option').map(el => el.textContent))
     .toEqual(['Seleccionar tipo', 'Gobierno Regional o Municipio (B2G)', 'Privado (B2B)', 'Particular (B2C)'])
   await usuario.selectOptions(tipo, 'Estatal')
-  const guardar = screen.getByRole('button', { name: 'Guardar y continuar a precios' })
+  const guardar = screen.getByRole('button', { name: 'Continuar a productos' })
   await usuario.click(guardar)
   expect(await screen.findByRole('alert')).toHaveTextContent('RUC de 11 dígitos')
   const ruc = screen.getByLabelText('RUC (11 dígitos)')
@@ -94,7 +95,9 @@ it('exige los datos B2G, recupera un cliente y abre su borrador en precios', asy
   await usuario.type(ruc, cliente.documento)
   expect(await screen.findByLabelText('Entidad estatal')).toHaveValue(cliente.nombre)
   await usuario.click(guardar)
-  expect(await screen.findByRole('heading', { name: 'Precios del borrador #7' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Borrador de venta #7' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Datos del cliente' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Productos y precio sugerido' })).toBeInTheDocument()
   expect(await screen.findByText('Gobierno de prueba · B2G')).toBeInTheDocument()
   await usuario.click(screen.getByRole('button', { name: 'Actualizar precios' }))
   expect(await screen.findByText(/306\.80/)).toBeInTheDocument()
