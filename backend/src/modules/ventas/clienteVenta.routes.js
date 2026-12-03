@@ -7,7 +7,7 @@ const router = Router();
 router.use(requerirAutenticacion, autorizarRoles('Ventas'));
 router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
-const campos = 'c.numero_documento AS documento, c.razon_social_nombre AS nombre, t.nombre AS tipo';
+const campos = 'c.numero_documento AS documento, c.razon_social_nombre AS nombre, c.direccion, t.nombre AS tipo';
 router.get('/clientes/:documento', async (req, res) => {
   const { documento } = req.params;
   if (!/^(?:\d{8}|\d{11})$/.test(documento)) return res.status(400).json({ mensaje: 'Documento inválido.' });
@@ -30,7 +30,7 @@ function idValido(id) {
   return /^\d+$/.test(id) && Number(id) > 0 && Number(id) <= 2147483647;
 }
 
-export function validarCliente({ tipo, documento, nombre }) {
+export function validarCliente({ tipo, documento, nombre, direccion }) {
   if (!['Estatal','Gobierno Regional','Municipio','Privado','Particular'].includes(tipo)) return 'Selecciona el tipo de cliente.';
   const particular = tipo === 'Particular';
   if (typeof documento !== 'string' || !(particular ? /^\d{8}$/ : /^\d{11}$/).test(documento))
@@ -38,13 +38,17 @@ export function validarCliente({ tipo, documento, nombre }) {
   if (typeof nombre !== 'string' || !nombre.trim())
     return particular ? 'Ingresa el nombre.' : tipo === 'Privado' ? 'Ingresa la razón social.' : 'Ingresa la entidad estatal.';
   if (nombre.trim().length > 180) return 'El nombre admite hasta 180 caracteres.';
+  if (direccion != null && direccion !== '' && (typeof direccion !== 'string' ||
+      direccion.replace(/\s+/g, ' ').trim().length < 5 || direccion.replace(/\s+/g, ' ').trim().length > 255))
+    return 'La dirección debe tener entre 5 y 255 caracteres.';
 }
 
 async function guardar(req, res) {
   const { id } = req.params;
-  const { tipo, documento, nombre } = req.body ?? {};
-  const error = validarCliente({ tipo, documento, nombre });
+  const { tipo, documento, nombre, direccion } = req.body ?? {};
+  const error = validarCliente({ tipo, documento, nombre, direccion });
   if (error || (id && !idValido(id))) return res.status(400).json({ mensaje: error || 'Venta inválida.' });
+  const direccionNormalizada = typeof direccion === 'string' ? direccion.replace(/\s+/g, ' ').trim() || null : null;
   const db = await pool.connect();
   try {
     await db.query('BEGIN');
@@ -64,13 +68,16 @@ async function guardar(req, res) {
       return res.status(409).json({ mensaje: 'El tipo de cliente no está disponible en el catálogo.' });
     }
     const tipoId = clasificacion.id_tipo_cliente;
-    await db.query(`INSERT INTO cliente(id_tipo_cliente,tipo_documento,numero_documento,razon_social_nombre)
-      VALUES($1,$2,$3,$4) ON CONFLICT(numero_documento) DO NOTHING`,
-      [tipoId,tipo === 'Particular' ? 'DNI' : 'RUC',documento,nombre.trim()]);
-    const { rows:[cliente] } = await db.query('SELECT id_cliente,razon_social_nombre FROM cliente WHERE numero_documento=$1',[documento]);
+    await db.query(`INSERT INTO cliente(id_tipo_cliente,tipo_documento,numero_documento,razon_social_nombre,direccion)
+      VALUES($1,$2,$3,$4,$5) ON CONFLICT(numero_documento) DO NOTHING`,
+      [tipoId,tipo === 'Particular' ? 'DNI' : 'RUC',documento,nombre.trim(),direccionNormalizada]);
+    const { rows:[cliente] } = await db.query('SELECT id_cliente,razon_social_nombre,direccion FROM cliente WHERE numero_documento=$1 FOR UPDATE',[documento]);
     if (cliente.razon_social_nombre !== nombre.trim()) {
       await db.query('ROLLBACK');
       return res.status(409).json({mensaje:'El documento ya existe con otro nombre. Vuelve a buscarlo.'});
+    }
+    if (direccion !== undefined && cliente.direccion !== direccionNormalizada) {
+      await db.query('UPDATE cliente SET direccion=$2 WHERE id_cliente=$1', [cliente.id_cliente,direccionNormalizada]);
     }
     let venta = Number(id);
     if (id) {

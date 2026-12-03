@@ -108,7 +108,7 @@ it('Ventas abre la bandeja desde el menú y entra al detalle de la venta', async
   expect(fila).toHaveTextContent('Por emitir')
   expect(fila).toHaveTextContent('Pendiente')
   await usuario.click(within(fila).getByRole('link', { name: 'Abrir venta 18' }))
-  expect(await screen.findByRole('heading', { name: 'Venta #18' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Comprobante y documento estatal' })).toBeInTheDocument()
 })
 
 it('B2G registra el documento estatal antes de habilitar la emisión', async () => {
@@ -128,12 +128,13 @@ it('HU14 y HU15: pide la dirección, emite la factura y recién entonces permite
   const usuario = userEvent.setup()
   const { enviados } = abrir('Ventas', '/ventas/confirmadas/18')
   expect(await screen.findByText(/Serie prevista: F001/)).toBeInTheDocument()
+  const datosCliente = screen.getByRole('region', { name: 'Datos del cliente' })
+  expect(within(datosCliente).getByLabelText('Dirección fiscal y de entrega')).toBeVisible()
+  expect(within(screen.getByRole('region', { name: 'Emitir comprobante' })).queryByRole('textbox')).not.toBeInTheDocument()
 
   const emitir = screen.getByRole('button', { name: 'Revisar y emitir comprobante' })
-  const enviar = screen.getByRole('button', { name: 'Enviar a Almacén' })
   expect(emitir).toBeDisabled()
-  expect(enviar).toBeDisabled()
-  expect(screen.getByText('Disponible cuando la venta tenga comprobante.')).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Revisar envío a Almacén' })).not.toBeInTheDocument()
 
   await usuario.type(screen.getByRole('textbox', { name: 'Dirección fiscal y de entrega' }), 'Av. de prueba 123, Ayacucho')
   await usuario.click(emitir)
@@ -151,6 +152,8 @@ it('HU14 y HU15: pide la dirección, emite la factura y recién entonces permite
     .toHaveAttribute('href', `${api}/18/comprobantes/3/pdf`)
   expect(screen.queryByRole('button', { name: 'Revisar y emitir comprobante' })).not.toBeInTheDocument()
 
+  await usuario.click(await screen.findByRole('link', { name: 'Revisar envío a Almacén' }))
+  expect(await screen.findByRole('table', { name: 'Productos para Almacén' })).toBeInTheDocument()
   const enviarAhora = await screen.findByRole('button', { name: 'Enviar a Almacén' })
   expect(enviarAhora).toBeEnabled()
   await usuario.click(enviarAhora)
@@ -187,7 +190,7 @@ it('Corrección: anula con nota de crédito y permite emitir un comprobante nuev
   expect(within(tabla).getByRole('row', { name: /Nota de crédito FC01-00000001/ }))
     .toHaveTextContent('02 · Anulación por error en el RUC · ref. F001-00000003')
   expect(await screen.findByRole('button', { name: 'Revisar y emitir comprobante' })).toBeEnabled()
-  expect(screen.getByRole('button', { name: 'Enviar a Almacén' })).toBeDisabled()
+  expect(screen.queryByRole('link', { name: 'Revisar envío a Almacén' })).not.toBeInTheDocument()
 })
 
 it('Almacén no ve el menú de Ventas confirmadas', async () => {

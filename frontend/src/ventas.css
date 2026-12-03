@@ -1,0 +1,30 @@
+.sales-workspace{width:100%;max-width:1120px;margin:0 auto}
+.sales-workspace .ops-eyebrow{font-size:12px!important;letter-spacing:0;font-weight:500;color:#52617a!important}
+.sales-workspace .ops-page-heading{margin-bottom:25px}
+.sales-workspace .ops-card-heading{padding:19px 24px}
+.sales-workspace .ops-card-heading p{font-size:12px;margin-top:3px;color:#7d8ba1}
+.sales-workspace .ops-card{margin-bottom:24px}
+.sales-customer-fields{display:grid;grid-template-columns:1fr 2fr;gap:18px;padding:24px;border:0;margin:0;min-width:0}
+.sales-customer-type,.sales-customer-address{grid-column:1/-1}
+.sales-workspace .ops-field{font-size:12px;color:#263954}
+.sales-workspace input,.sales-workspace select{font-size:13px!important;padding:9px 12px;margin-top:7px;height:39px;min-width:0;outline-color:#8175ef}
+.sales-segments{display:flex;gap:4px;padding:4px;border:1px solid #edf0f6;background:#f8f9fc;border-radius:7px}
+.sales-segments button{border:0;background:transparent;padding:5px 9px;border-radius:4px;font-size:12px;color:#53617a}
+.sales-segments button[aria-pressed=true]{background:#5446e5;color:white}
+.sales-product-fields{display:grid;grid-template-columns:minmax(180px,2fr) minmax(100px,1fr) minmax(85px,.8fr) minmax(100px,1fr) auto;gap:16px;align-items:end;min-width:0}
+.sales-product-fields label{font-size:12px;color:#263954}
+.sales-workspace .ops-btn{font-size:12px!important;min-height:38px;padding:8px 14px}
+.sales-availability{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:22px;padding:14px 16px;border:1px solid #eaf0f8;border-radius:8px;background:#f8fafd;font-size:12px;color:#64748b}
+.sales-availability strong{color:#119b80}.sales-availability b{color:#17243c;font-size:17px;margin-left:8px;white-space:nowrap}
+.sales-editor .ops-product-table{min-width:620px}.sales-editor .ops-table-scroll{margin:22px 24px 0;border:1px solid #eaf0f6;border-radius:8px}
+.sales-editor .ops-table th{font-size:10px;letter-spacing:0;padding:11px 14px;font-weight:600;color:#51627c}
+.sales-editor .ops-table td{font-size:12px;padding:15px 14px}.sales-editor .ops-table td strong{font-size:12px;color:#24344e}
+.sales-editor .ops-row-note{font-size:11px;color:#58677e;margin-top:2px}
+.sales-quotation-total{display:flex;align-items:center;justify-content:flex-end;gap:24px;padding:28px 24px;font-size:14px;color:#31415c}
+.sales-quotation-total strong{font-size:25px;color:#13233e;white-space:nowrap}
+.sales-workspace .ops-card-actions{padding:18px 24px;background:#f8fafd}
+.sales-workspace .ops-card-actions .ops-alert{width:100%;margin:0}.sales-workspace .ops-card-actions:has(.ops-alert){flex-wrap:wrap}
+.sales-workspace .ops-card-actions>.ops-btn-primary{margin-left:auto}
+.sales-workspace .sales-dispatch-meta{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:900px){.sales-product-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.sales-availability{align-items:flex-start;flex-direction:column}}
+@media(max-width:600px){.sales-customer-fields{grid-template-columns:1fr;padding:18px}.sales-segments{flex-wrap:wrap}.sales-workspace .ops-card-heading{padding:18px}.sales-product-fields{grid-template-columns:1fr}.sales-quotation-total{gap:12px;font-size:12px}.sales-quotation-total strong{font-size:22px}.sales-workspace .sales-dispatch-meta{grid-template-columns:1fr}.sales-workspace .ops-page-heading{flex-direction:row;align-items:center}.sales-workspace .ops-page-heading h1{font-size:22px}}

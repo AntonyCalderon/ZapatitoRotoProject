@@ -40,6 +40,26 @@ export async function consultarDisponibilidadVenta(idSku, conexion = pool) {
   return producto ?? null;
 }
 
+// Vista previa sin crear un borrador ni exponer costo base o margen al vendedor.
+export async function consultarPrecioSugerido(idSku, segmento, conexion = pool) {
+  const { rows: [precio] } = await conexion.query(`
+    SELECT CASE WHEN cb.costo_vigente IS NOT NULL AND mu.porcentaje IS NOT NULL AND ps.valor IS NOT NULL
+      THEN round(round(cb.costo_vigente * (1 + mu.porcentaje / 100), 2) * (1 + ps.valor::numeric), 2)::text
+      END AS precio_con_igv,
+      CASE WHEN cb.costo_vigente IS NULL THEN 'Falta registrar el costo base para este modelo y talla.'
+        WHEN mu.porcentaje IS NULL THEN 'Falta configurar el margen para el segmento del cliente.'
+        WHEN ps.valor IS NULL THEN 'Falta configurar la tasa de IGV.' END AS motivo
+    FROM producto_sku p
+    JOIN modelo m ON m.id_modelo = p.id_modelo
+    JOIN color co ON co.id_color = p.id_color
+    JOIN talla t ON t.id_talla = p.id_talla
+    LEFT JOIN costo_base cb ON cb.id_modelo = p.id_modelo AND cb.id_talla = p.id_talla
+    LEFT JOIN margen_utilidad mu ON mu.segmento = $2
+    LEFT JOIN parametro_sistema ps ON ps.clave = 'IGV_TASA'
+    WHERE p.id_sku = $1 AND ${catalogoActivo}`, [idSku, segmento]);
+  return precio ?? null;
+}
+
 export async function listarBorradoresParaPrecios(idVendedor, conexion = pool) {
   const { rows } = await conexion.query(`
     SELECT v.id_orden_venta, v.fecha_creacion, v.total::text,

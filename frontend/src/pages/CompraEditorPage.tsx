@@ -1,7 +1,9 @@
+import { useConfirmacion } from '../components/ConfirmacionProvider'
+import { useMensajeTemporal } from '../hooks/useMensajeTemporal'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { confirmarEmision, revisarEmision, obtenerProveedores, type OrigenCompra, consultarOrdenCompra, guardarBorrador, type OrdenCompra } from '../services/ordenCompraService'
+import { confirmarEmision, revisarEmision, consultarOrdenCompra, guardarBorrador, type OrdenCompra } from '../services/ordenCompraService'
 import { calcularResumenCostos, obtenerLineasBorrador, guardarCambiosLineas } from '../services/lineaCompraService'
 import { agregarLineas, formatearTalla, lineasIguales, totalPares, type LineaSolicitud } from '../utils/lineasCompra'
 import { useAuthStore } from '../store/authStore'
@@ -11,17 +13,9 @@ import AgregarProductosDialog from '../components/AgregarProductosDialog'
 import CampoCostoFaltante from '../components/CampoCostoFaltante'
 
 export default function CompraEditorPage() {
+  const solicitarConfirmacion = useConfirmacion()
   const id = Number(useParams().idOrden)
   const navigate = useNavigate()
-  const [proveedor, setProveedor] = useState<number | null>(null)
-  const [proveedores, setProveedores] = useState<Awaited<ReturnType<typeof obtenerProveedores>>>([])
-  const [origenes, setOrigenes] = useState<OrigenCompra[]>([])
-  useEffect(() => {
-    let activo = true
-    obtenerProveedores().then(items => { if (activo) setProveedores(items) })
-      .catch(e => { if (activo) setError(e.message) })
-    return () => { activo = false }
-  }, [])
   const valido = Number.isSafeInteger(id) && id > 0 && id <= 2147483647
   const user = useAuthStore(s => s.user)
   const setDirty = useCambiosOperacion()
@@ -36,12 +30,11 @@ export default function CompraEditorPage() {
   const [cargando, setCargando] = useState(true)
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
-  const [mensaje, setMensaje] = useState('')
+  const [mensaje, setMensaje] = useMensajeTemporal('')
   const [intento, setIntento] = useState(0)
   const lineasPendientes = !lineasIguales(lineas, guardadas)
   const notasPendientes = orden !== null && observacion !== (orden.observacion ?? '')
-  const proveedorPendiente = orden !== null && proveedor !== orden.id_proveedor
-  const dirty = lineasPendientes || notasPendientes || proveedorPendiente
+  const dirty = lineasPendientes || notasPendientes
   const editable = orden?.estado === 'BORRADOR'
   const cantidadesValidas = lineas.every(l => Number.isInteger(l.cantidad) && l.cantidad > 0 && l.cantidad <= 100000)
   const lineasPedidas = lineas.map(({ id_sku, cantidad }) => ({ id_sku, cantidad }))
@@ -65,7 +58,7 @@ export default function CompraEditorPage() {
     if (!valido) { setError('El identificador del borrador no es válido.'); setCargando(false); return }
     Promise.all([consultarOrdenCompra(id), obtenerLineasBorrador(id)]).then(([datos, detalle]) => {
       if (!activo) return
-      setOrigenes([]); setProveedor(datos.orden.id_proveedor); setOrden(datos.orden); setObservacion(datos.orden.observacion ?? ''); setLineas(detalle.lineas); setGuardadas(detalle.lineas)
+      setOrden(datos.orden); setObservacion(datos.orden.observacion ?? ''); setLineas(detalle.lineas); setGuardadas(detalle.lineas)
     }).catch(e => { if (activo) setError(e instanceof Error ? e.message : 'No se pudo abrir el borrador.') }).finally(() => { if (activo) setCargando(false) })
     return () => { activo = false }
   }, [id, valido, intento])
@@ -76,8 +69,12 @@ export default function CompraEditorPage() {
     window.addEventListener('beforeunload', avisar)
     return () => window.removeEventListener('beforeunload', avisar)
   }, [dirty])
-  const confirmarSalida = (e: React.MouseEvent) => {
-    if (ocupado || dirty && !window.confirm('Tienes cambios sin guardar. ¿Deseas salir sin guardar?')) e.preventDefault()
+  const confirmarSalida = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (ocupado) { e.preventDefault(); return }
+    if (!dirty) return
+    e.preventDefault()
+    const destino = e.currentTarget.getAttribute('href')
+    if (await solicitarConfirmacion('Tienes cambios sin guardar. ¿Deseas salir sin guardar?') && destino) navigate(destino)
   }
   const agregar = (nuevas: LineaSolicitud[]) => {
     const combinadas = agregarLineas(lineas, nuevas)
@@ -89,9 +86,9 @@ export default function CompraEditorPage() {
     setLineas(actuales => actuales.map(l => l.id_sku === sku ? { ...l, cantidad: Number(texto) } : l))
     setMensaje('')
   }
-  const quitar = (linea: LineaSolicitud) => {
+  const quitar = async (linea: LineaSolicitud) => {
     const guardada = guardadas.some(g => g.id_sku === linea.id_sku)
-    if (guardada && !window.confirm(`¿Quitar ${linea.nombre_modelo}, talla ${formatearTalla(linea.numero_talla)}, del borrador #${id}? Se aplicará al guardar.`)) return
+    if (guardada && !await solicitarConfirmacion(`¿Quitar ${linea.nombre_modelo}, talla ${formatearTalla(linea.numero_talla)}, del borrador #${id}? Se aplicará al guardar.`)) return
     setLineas(actuales => actuales.filter(l => l.id_sku !== linea.id_sku)); setMensaje('')
   }
   const guardar = async () => {
@@ -107,8 +104,8 @@ export default function CompraEditorPage() {
       lineasCompletadas = true
       setLineas(resultado); setGuardadas(resultado); setCantidadesEditadas({})
       void clienteConsultas.invalidateQueries({ queryKey: claveResumen })
-      if (notasPendientes || proveedorPendiente) {
-        const datos = await guardarBorrador(id, { ...(notasPendientes && { observacion: observacion.trim() }), ...(proveedorPendiente && { id_proveedor: proveedor }) })
+      if (notasPendientes) {
+        const datos = await guardarBorrador(id, { observacion: observacion.trim() })
         setOrden({ ...orden, ...datos.orden }); setObservacion(datos.orden.observacion ?? '')
       }
       setEditando(false)
@@ -134,8 +131,8 @@ export default function CompraEditorPage() {
       const resumen = [revision.proveedor?.razon_social, revision.pares + ' pares',
         'Subtotal S/ ' + revision.subtotal, 'IGV S/ ' + revision.igv, 'Total S/ ' + revision.total,
         ...cambios, '¿Confirmas la emisión de la orden?'].join('\n')
-      if (!window.confirm(resumen)) return
-      await confirmarEmision(id, revision.version, origenes)
+      if (!await solicitarConfirmacion(resumen)) return
+      await confirmarEmision(id, revision.version, [])
       navigate('/compras/emitidas')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo emitir la orden.')
@@ -149,35 +146,11 @@ export default function CompraEditorPage() {
     {cargando ? <div className="ops-card ops-loading" role="status">Cargando borrador…</div> : orden && <>
       <section className="ops-card">
         <div className="ops-card-heading"><div className="ops-section-title"><span className="ops-section-icon"><OpIcon name="documento" /></span><div><h2>Datos de la solicitud</h2><p>Identificador interno #{id}</p></div></div><EstadoCompra estado={orden.estado} /></div>
-        <dl className="ops-order-meta"><div><dt>Creado por</dt><dd>{orden.creador || (orden.id_usuario_creador === user?.id_usuario ? user.nombre : `Usuario #${orden.id_usuario_creador}`)}</dd></div><div><dt>Fecha de creación</dt><dd>{fechaCompra(orden.fecha_creacion)}</dd></div><div><dt>Proveedor</dt><dd>{orden.proveedor || (orden.id_proveedor ? `Proveedor #${orden.id_proveedor}` : <span className="ops-muted">Por definir</span>)}</dd></div><div><dt>Código oficial</dt><dd>{orden.codigo || <span className="ops-muted">Pendiente de emisión</span>}</dd></div></dl>
+        <dl className="ops-order-meta"><div><dt>Creado por</dt><dd>{orden.creador || (orden.id_usuario_creador === user?.id_usuario ? user.nombre : `Usuario #${orden.id_usuario_creador}`)}</dd></div><div><dt>Fecha de creación</dt><dd>{fechaCompra(orden.fecha_creacion)}</dd></div><div><dt>Proveedor</dt><dd>{orden.proveedor || (orden.id_proveedor ? `Proveedor #${orden.id_proveedor}` : <span className="ops-muted">Proveedor sin configurar</span>)}</dd>{!orden.id_proveedor && <small className="ops-row-note">Pendiente de registro en Administración</small>}</div><div><dt>Código oficial</dt><dd>{orden.codigo || <span className="ops-muted">Pendiente de emisión</span>}</dd></div></dl>
       </section>
-      {editable && <section className="ops-card ops-emission-card">
-        <div className="ops-emission-main"><label className="ops-field">Proveedor de la orden
-          <select value={proveedor ?? ''} disabled={ocupado} onChange={e => setProveedor(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">Seleccionar proveedor</option>
-            {proveedores.map(p => <option key={p.id_proveedor} value={p.id_proveedor}>{p.razon_social}</option>)}
-          </select>
-        </label><button className="ops-btn ops-btn-primary" disabled={ocupado} onClick={() => void emitir()}>Revisar y emitir orden</button></div>
-            <fieldset disabled={ocupado} className="ops-emission-references">
-              <legend className="ops-emission-legend">Referencias internas · opcional</legend>
-              {origenes.map((origen, i) => <div key={i} className="ops-emission-reference">
-                <select aria-label={'Tipo de origen ' + (i + 1)} value={origen.tipo}
-                  onChange={e => setOrigenes(origenes.map((o,j) => j === i ? { ...o, tipo:e.target.value } : o))}>
-                  {['Pedido','Contrato','Licitacion','Reposicion'].map(t => <option key={t}>{t}</option>)}
-                </select>
-                <input aria-label={'Referencia ' + (i + 1)} placeholder="Referencia" maxLength={80}
-                  value={origen.referencia}
-                  onChange={e => setOrigenes(origenes.map((o,j) => j === i ? { ...o, referencia:e.target.value } : o))}/>
-                <button type="button" className="ops-text-button" onClick={() => setOrigenes(origenes.filter((_,j) => j !== i))}>Quitar</button>
-              </div>)}
-              <button type="button" className="ops-text-button"
-                onClick={() => setOrigenes([...origenes,{tipo:'Pedido',referencia:''}])}>Añadir referencia</button>
-            </fieldset>
-
-      </section>}
       <section className="ops-card ops-editor-card">
         <div className="ops-card-heading"><div><h2>Detalle de productos <span className="ops-count">{lineas.length}</span></h2><p>Modelo, color y cantidad de pares por talla.</p></div>{editable && <div className="ops-draft-actions"><button className="ops-btn" disabled={ocupado || editando && !cantidadesValidas} aria-pressed={editando} onClick={() => setEditando(valor => !valor)}>{editando ? 'Finalizar edición' : 'Modificar borrador'}</button><button className="ops-btn ops-btn-accent" disabled={ocupado || !cantidadesValidas} onClick={() => setDialog(true)}><OpIcon name="mas" />Agregar productos</button></div>}</div>
-        <div className="ops-table-scroll"><table className="ops-table ops-product-table"><thead><tr><th>Modelo</th><th>Color</th><th>Talla</th><th className="ops-number">Cantidad</th><th className="ops-number">Costo unitario</th><th className="ops-number">Subtotal</th><th className="ops-center">Acciones</th></tr></thead><tbody>
+        <div className="ops-table-scroll"><table className="ops-table ops-product-table ops-product-table-left"><thead><tr><th>Modelo</th><th>Color</th><th>Talla</th><th className="ops-left">Cantidad</th><th className="ops-left">Costo unitario</th><th className="ops-left">Subtotal</th><th className="ops-left">Acciones</th></tr></thead><tbody>
           {!lineas.length ? <tr><td colSpan={7}><div className="ops-empty-state"><OpIcon name="caja" /><h3>Agrega los productos de tu compra</h3><p>Selecciona modelo, color y tallas para empezar.<br />Puedes guardar una solicitud incompleta.</p></div></td></tr> : lineas.map(l => {
             const existente = guardadas.find(g => g.id_sku === l.id_sku)
             const pendiente = l.cantidad !== (existente?.cantidad ?? 0)
@@ -187,15 +160,15 @@ export default function CompraEditorPage() {
             return <tr key={l.id_sku}>
               <td><strong>{l.nombre_modelo}</strong>{l.codigo_sku && <small className="ops-row-note">{l.codigo_sku}</small>}</td>
               <td>{l.nombre_color}</td>
-              <td><span className="ops-size-badge">{formatearTalla(l.numero_talla)}</span></td>
-              <td className="ops-number">{editable && editando ? <input className="ops-edit-quantity" aria-label={`Cantidad de ${l.nombre_modelo}, talla ${formatearTalla(l.numero_talla)}, ${l.nombre_color}`} type="number" min={1} max={100000} step={1} value={cantidadesEditadas[l.id_sku] ?? String(l.cantidad)} disabled={ocupado} onChange={e => cambiarCantidad(l.id_sku, e.target.value)} aria-invalid={!Number.isInteger(l.cantidad) || l.cantidad < 1 || l.cantidad > 100000} /> : <strong>{l.cantidad}</strong>}<small className="ops-row-note">pares</small></td>
-              <td className={`ops-number ${costoUnitario == null ? 'ops-pending' : ''}`}>
+              <td>{formatearTalla(l.numero_talla)}</td>
+              <td className="ops-left ops-quantity-cell">{editable && editando ? <input className="ops-edit-quantity" aria-label={`Cantidad de ${l.nombre_modelo}, talla ${formatearTalla(l.numero_talla)}, ${l.nombre_color}`} type="number" min={1} max={100000} step={1} value={cantidadesEditadas[l.id_sku] ?? String(l.cantidad)} disabled={ocupado} onChange={e => cambiarCantidad(l.id_sku, e.target.value)} aria-invalid={!Number.isInteger(l.cantidad) || l.cantidad < 1 || l.cantidad > 100000} /> : <strong>{l.cantidad}</strong>}<small className="ops-row-note">pares</small></td>
+              <td className={`ops-left ${costoUnitario == null ? 'ops-pending' : ''}`}>
                 {editable && costoUnitario === null
                   ? <CampoCostoFaltante idSku={l.id_sku} actualizarResumen={actualizarResumen} />
                   : costoUnitario == null ? '—' : soles(costoUnitario)}
               </td>
-              <td className={`ops-number ${importe == null ? 'ops-pending' : ''}`}>{importe == null ? '—' : soles(importe)}</td>
-              <td className="ops-center">{editable && editando ? <button className="ops-btn ops-btn-small ops-btn-cancel" aria-label={`Quitar ${l.nombre_modelo}, talla ${formatearTalla(l.numero_talla)}, ${l.nombre_color}`} disabled={ocupado} onClick={() => quitar(l)}>Quitar</button> : pendiente ? <div className="ops-pending-actions"><span className="ops-pending-label">Sin guardar</span><button className="ops-icon-button" disabled={ocupado} aria-label={`Retirar selección talla ${formatearTalla(l.numero_talla)} ${l.nombre_color}`} onClick={() => setLineas(ls => existente ? ls.map(a => a.id_sku === l.id_sku ? existente : a) : ls.filter(a => a.id_sku !== l.id_sku))}><OpIcon name="quitar" /></button></div> : <span className="ops-saved"><OpIcon name="check" />Guardado</span>}</td>
+              <td className={`ops-left ${importe == null ? 'ops-pending' : ''}`}>{importe == null ? '—' : soles(importe)}</td>
+              <td className="ops-left">{editable && editando ? <button className="ops-btn ops-btn-small ops-btn-cancel" aria-label={`Quitar ${l.nombre_modelo}, talla ${formatearTalla(l.numero_talla)}, ${l.nombre_color}`} disabled={ocupado} onClick={() => quitar(l)}>Quitar</button> : pendiente ? <div className="ops-pending-actions"><span className="ops-pending-label">Sin guardar</span><button className="ops-icon-button" disabled={ocupado} aria-label={`Retirar selección talla ${formatearTalla(l.numero_talla)} ${l.nombre_color}`} onClick={() => setLineas(ls => existente ? ls.map(a => a.id_sku === l.id_sku ? existente : a) : ls.filter(a => a.id_sku !== l.id_sku))}><OpIcon name="quitar" /></button></div> : <span className="ops-saved"><OpIcon name="check" />Guardado</span>}</td>
             </tr>
           })}
         </tbody></table></div>
@@ -218,7 +191,7 @@ export default function CompraEditorPage() {
             {resumen?.total === null && <p>Registra los costos faltantes para obtener el total.</p>}
           </section>
         </div>
-        <div className="ops-card-actions"><span className={`ops-save-status ${dirty ? 'is-dirty' : ''}`}><OpIcon name={dirty ? 'reloj' : 'check'} />{dirty ? 'Tienes cambios sin guardar' : 'Todos los cambios guardados'}</span>{editable && <div className="ops-draft-actions">{lineasPendientes && <button className="ops-btn" disabled={ocupado} onClick={() => { setLineas(guardadas); setCantidadesEditadas({}); setMensaje('') }}>Deshacer cambios de productos</button>}<button className="ops-btn ops-btn-primary" disabled={ocupado || !dirty || !cantidadesValidas} onClick={() => void guardar()}><OpIcon name="guardar" />{ocupado ? 'Guardando…' : 'Guardar borrador'}</button></div>}</div>
+        <div className="ops-card-actions ops-purchase-footer"><span className={`ops-save-status ${dirty ? 'is-dirty' : ''}`}><OpIcon name={dirty ? 'reloj' : 'check'} />{dirty ? 'Tienes cambios sin guardar' : 'Todos los cambios guardados'}</span>{editable && <div className="ops-draft-actions">{lineasPendientes && <button className="ops-btn" disabled={ocupado} onClick={() => { setLineas(guardadas); setCantidadesEditadas({}); setMensaje('') }}>Deshacer cambios de productos</button>}<button className="ops-btn" disabled={ocupado || !dirty || !cantidadesValidas} onClick={() => void guardar()}><OpIcon name="guardar" />{ocupado ? 'Guardando…' : 'Guardar borrador'}</button><button type="button" className="ops-btn ops-btn-primary" disabled={ocupado || dirty || !orden.id_proveedor || !lineas.length || !cantidadesValidas} onClick={() => void emitir()}>Revisar y emitir orden</button></div>}</div>
       </section>
     </>}
     {dialog && <AgregarProductosDialog cerrar={() => setDialog(false)} agregar={agregar} />}

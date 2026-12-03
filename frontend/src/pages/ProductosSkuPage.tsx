@@ -1,3 +1,5 @@
+import { useConfirmacion } from '../components/ConfirmacionProvider'
+import { useMensajeTemporal } from '../hooks/useMensajeTemporal'
 import { useEffect, useState } from 'react'
 import {
   obtenerOpcionesSku,
@@ -10,6 +12,7 @@ import {
 } from '../services/productoSkuService'
 
 export default function ProductosSkuPage() {
+  const solicitarConfirmacion = useConfirmacion()
   const [productos, setProductos] = useState<ProductoSku[]>([])
   const [opciones, setOpciones] = useState<OpcionesSku>({ modelos: [], tallas: [], colores: [] })
   const [idModelo, setIdModelo] = useState('')
@@ -22,7 +25,7 @@ export default function ProductosSkuPage() {
   const [filtroEstado, setFiltroEstado] = useState('todos')
   const [detalle, setDetalle] = useState<ProductoSku | null>(null)
   const [error, setError] = useState('')
-  const [mensaje, setMensaje] = useState('')
+  const [mensaje, setMensaje] = useMensajeTemporal('')
 
   // El formulario recibe únicamente componentes activos desde Express.
   useEffect(() => {
@@ -89,7 +92,7 @@ export default function ProductosSkuPage() {
   // Solo cambia el estado; código y variante conservan su identidad.
   const cambiarEstado = async (producto: ProductoSku) => {
     const nuevoEstado = !producto.activo
-    if (!window.confirm(
+    if (!await solicitarConfirmacion(
       nuevoEstado
         ? `¿Deseas activar el SKU "${producto.codigo_sku}"?`
         : `¿Deseas desactivar el SKU "${producto.codigo_sku}"?`

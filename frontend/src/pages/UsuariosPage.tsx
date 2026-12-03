@@ -1,3 +1,5 @@
+import { useConfirmacion } from '../components/ConfirmacionProvider'
+import { useMensajeTemporal } from '../hooks/useMensajeTemporal'
 import { useEffect, useState } from 'react'
 import { cambiarEstadoUsuario, crearUsuario, obtenerRoles, obtenerUsuarios, type Rol, type Usuario } from '../services/usuarioService'
 import { useAuthStore } from '../store/authStore'
@@ -5,6 +7,7 @@ import { useAuthStore } from '../store/authStore'
 const campo = 'w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100'
 
 export default function UsuariosPage() {
+  const solicitarConfirmacion = useConfirmacion()
   const idActual = useAuthStore(state => state.user?.id_usuario)
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
   const [roles, setRoles] = useState<Rol[]>([])
@@ -16,7 +19,7 @@ export default function UsuariosPage() {
   const [guardando, setGuardando] = useState(false)
   const [cambiando, setCambiando] = useState<number | null>(null)
   const [error, setError] = useState('')
-  const [mensaje, setMensaje] = useState('')
+  const [mensaje, setMensaje] = useMensajeTemporal('')
   const [temporal, setTemporal] = useState<{ nombre: string; password: string } | null>(null)
   const [confirmado, setConfirmado] = useState(false)
   const [copia, setCopia] = useState('')
@@ -54,7 +57,7 @@ export default function UsuariosPage() {
 
   const cambiarEstado = async (usuario: Usuario) => {
     if (usuario.activo && usuario.id_usuario === idActual) return
-    if (usuario.activo && !window.confirm(`¿Deseas desactivar la cuenta de ${usuario.nombre}?`)) return
+    if (usuario.activo && !await solicitarConfirmacion(`¿Deseas desactivar la cuenta de ${usuario.nombre}?`)) return
     setError(''); setMensaje(''); setCambiando(usuario.id_usuario)
     try {
       const respuesta = await cambiarEstadoUsuario(usuario.id_usuario, !usuario.activo)

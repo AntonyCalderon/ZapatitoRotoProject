@@ -6,14 +6,24 @@ const columnas = `oc.id_orden_compra, oc.estado, oc.id_proveedor, oc.id_usuario_
 const uniones = `FROM orden_compra oc JOIN usuario u ON u.id_usuario = oc.id_usuario_creador
   LEFT JOIN proveedor pr ON pr.id_proveedor = oc.id_proveedor`;
 
-// El borrador nace vacío: solo se registran usuario creador, fecha y estado (RN-01).
-export async function crearBorrador(idUsuario) {
-  const resultado = await pool.query(
-    `INSERT INTO orden_compra (id_usuario_creador) VALUES ($1)
-     RETURNING id_orden_compra, estado, id_proveedor, id_usuario_creador, fecha_creacion, observacion`,
-    [idUsuario]
-  );
-  return resultado.rows[0];
+// El proveedor configurado es automático; si aún no existe, el borrador puede quedar incompleto.
+export async function crearBorrador(idUsuario, base = pool) {
+  const db = await base.connect();
+  try {
+    await db.query('BEGIN');
+    await db.query("SELECT pg_advisory_xact_lock(hashtext('proveedor_principal'))");
+    const resultado = await db.query(
+      `INSERT INTO orden_compra (id_usuario_creador, id_proveedor)
+       VALUES ($1, (SELECT id_proveedor FROM proveedor WHERE es_principal))
+       RETURNING id_orden_compra, estado, id_proveedor, id_usuario_creador, fecha_creacion, observacion`,
+      [idUsuario]
+    );
+    await db.query('COMMIT');
+    return resultado.rows[0];
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  } finally { db.release(); }
 }
 
 export async function listarBorradores(estado = null) {

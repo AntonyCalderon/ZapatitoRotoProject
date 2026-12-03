@@ -1,3 +1,5 @@
+import { useConfirmacion } from '../components/ConfirmacionProvider'
+import { useMensajeTemporal } from '../hooks/useMensajeTemporal'
 import { useEffect, useState } from 'react'
 import {
   obtenerColores,
@@ -8,6 +10,7 @@ import {
 } from '../services/colorService'
 
 export default function ColoresPage() {
+  const solicitarConfirmacion = useConfirmacion()
   const [colores, setColores] = useState<Color[]>([])
   const [nombre, setNombre] = useState('')
   const [idEditando, setIdEditando] = useState<number | null>(null)
@@ -17,7 +20,7 @@ export default function ColoresPage() {
   const [busqueda, setBusqueda] = useState('')
   const [filtroEstado, setFiltroEstado] = useState('todos')
   const [error, setError] = useState('')
-  const [mensaje, setMensaje] = useState('')
+  const [mensaje, setMensaje] = useMensajeTemporal('')
 
   // Mostramos colores activos e inactivos en el catálogo administrativo.
   useEffect(() => {
@@ -79,7 +82,7 @@ export default function ColoresPage() {
   // La operación cambia solo activo y conserva los SKU asociados.
   const cambiarEstado = async (color: Color) => {
     const nuevoEstado = !color.activo
-    if (!window.confirm(
+    if (!await solicitarConfirmacion(
       nuevoEstado
         ? `¿Deseas activar el color "${color.nombre_color}"?`
         : `¿Deseas desactivar el color "${color.nombre_color}"?`

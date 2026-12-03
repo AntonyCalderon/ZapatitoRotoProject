@@ -28,7 +28,8 @@ const enlaces: { ruta: string; texto: string; icono: Icono }[] = [
   { ruta: '/productos-sku', texto: 'Productos SKU', icono: 'sku' },
   { ruta: '/costos-base', texto: 'Costos base', icono: 'costos' },
   { ruta: '/usuarios', texto: 'Gestión de Usuarios', icono: 'usuarios' },
-  { ruta: '/margenes', texto: 'Márgenes de utilidad', icono: 'costos' } // NUEVO
+  { ruta: '/margenes', texto: 'Márgenes de utilidad', icono: 'costos' },
+  { ruta: '/proveedor', texto: 'Gestión de proveedor', icono: 'sku' }
 ]
 
 const titulos: Record<string, string> = {
@@ -39,7 +40,8 @@ const titulos: Record<string, string> = {
   '/productos-sku': 'Productos SKU',
   '/costos-base': 'Costos base',
   '/margenes': 'Márgenes de utilidad', // NUEVO
-  '/usuarios': 'Gestión de Usuarios'
+  '/usuarios': 'Gestión de Usuarios',
+  '/proveedor': 'Gestión de proveedor'
 }
 
 export default function AdminLayout() {
@@ -110,6 +112,7 @@ export default function AdminLayout() {
             {enlace(enlaces[7])} {/* NUEVO */}
             <p className="px-1 pb-1 pt-[13px] text-xs font-semibold text-[#ABB7EF]">ADMINISTRACIÓN</p>
             {enlace(enlaces[6])}
+            {enlace(enlaces[8])}
 
           </nav>
         </aside>

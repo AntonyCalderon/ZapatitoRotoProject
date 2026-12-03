@@ -4,12 +4,14 @@ import { OpIcon } from '../components/OperacionUI'
 import { listarProductosVenta } from '../services/precioVentaService'
 import { useAuthStore } from '../store/authStore'
 import { formatearTalla } from '../utils/lineasCompra'
+import { consultaAutomatica } from '../utils/consultaAutomatica'
 
 export default function DisponibilidadVentaPage() {
   const vendedor = useAuthStore(s => s.user?.id_usuario)
   const [busqueda, setBusqueda] = useState('')
   const [talla, setTalla] = useState('')
   const catalogo = useQuery({
+    ...consultaAutomatica,
     queryKey: ['ventas', vendedor, 'productos'],
     queryFn: ({ signal }) => listarProductosVenta(signal),
     retry: false,
@@ -25,8 +27,6 @@ export default function DisponibilidadVentaPage() {
 
   return <>
     <div className="ops-page-heading"><div><p className="ops-eyebrow">Consulta rápida</p><h1>Stock Express</h1></div>
-      <button type="button" className="ops-btn" disabled={catalogo.isFetching}
-        onClick={() => void catalogo.refetch()}>{catalogo.isFetching ? 'Actualizando…' : 'Actualizar stock'}</button>
     </div>
     <section className="ops-card p-5" aria-label="Buscar productos">
       <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">

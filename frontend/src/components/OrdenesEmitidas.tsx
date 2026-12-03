@@ -1,3 +1,5 @@
+import { useConfirmacion } from './ConfirmacionProvider'
+import { useMensajeTemporal } from '../hooks/useMensajeTemporal'
 import { useEffect, useRef, useState } from 'react'
 import { cerrarOrdenCompra, confirmarCompraComercialmente, type OrdenEmitida } from '../services/ordenCompraService'
 import '../recepcion.css'
@@ -6,15 +8,16 @@ const fecha = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle:
 type Props = { ordenes: OrdenEmitida[]; actualizar: () => void; alCerrar?: (codigo: string) => void }
 
 export default function OrdenesEmitidas({ ordenes, actualizar, alCerrar }: Props) {
+  const solicitarConfirmacion = useConfirmacion()
   const [ocupada, setOcupada] = useState<number | null>(null)
   const [seleccionada, setSeleccionada] = useState<OrdenEmitida | null>(null)
   const [error, setError] = useState('')
-  const [mensaje, setMensaje] = useState('')
+  const [mensaje, setMensaje] = useMensajeTemporal('')
   const ejecutando = useRef(false)
 
   async function confirmar(orden: OrdenEmitida) {
     if (ejecutando.current || !orden.lote_verificado || orden.fecha_confirmacion) return
-    if (!window.confirm(`¿Confirmar comercialmente ${orden.codigo}? Almacén ya verificó el lote. Esta acción no modifica las existencias.`)) return
+    if (!await solicitarConfirmacion(`¿Confirmar comercialmente ${orden.codigo}? Almacén ya verificó el lote. Esta acción no modifica las existencias.`)) return
     ejecutando.current = true
     setOcupada(orden.id_orden_compra); setError(''); setMensaje('')
     try {
@@ -42,7 +45,7 @@ export default function OrdenesEmitidas({ ordenes, actualizar, alCerrar }: Props
   }
 
   return <section className="ops-card recep-card">
-    <div className="ops-card-heading"><div><h2>Seguimiento de órdenes</h2><p>Recepción física, confirmación comercial y cierre.</p></div><button type="button" className="ops-btn ops-btn-small" onClick={actualizar} disabled={ocupada !== null}>Actualizar emitidas</button></div>
+    <div className="ops-card-heading"><div><h2>Seguimiento de órdenes</h2><p>Recepción física, confirmación comercial y cierre.</p></div></div>
     {error && !seleccionada && <p className="ops-alert ops-alert-error" role="alert">{error}</p>}
     {mensaje && <p className="ops-alert ops-alert-success" role="status">{mensaje}</p>}
     <div className="ops-table-scroll"><table className="ops-table recep-commercial" aria-label="Órdenes emitidas y recepción"><thead><tr><th>Orden</th><th>Situación logística</th><th>Verificación de Almacén</th><th>Confirmación comercial</th><th>Acciones</th></tr></thead><tbody>{ordenes.map(o => <tr key={o.id_orden_compra}>

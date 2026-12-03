@@ -43,6 +43,11 @@ async function solicitar<T>(ruta: string, opciones: RequestInit = {}): Promise<T
 
 const rutaBorrador = (idOrden: string) => '/borradores/' + encodeURIComponent(idOrden)
 
+export function consultarPrecioSugerido(idSku: string, tipo: string, signal: AbortSignal) {
+  return solicitar<{ precio_con_igv: string | null; motivo: string | null }>(
+    '/productos/' + encodeURIComponent(idSku) + '/precio?tipo=' + encodeURIComponent(tipo), { signal })
+}
+
 export async function listarBorradoresVenta(signal: AbortSignal) {
   return (await solicitar<{ borradores: VentaEnBandeja[] }>('/borradores', { signal })).borradores
 }

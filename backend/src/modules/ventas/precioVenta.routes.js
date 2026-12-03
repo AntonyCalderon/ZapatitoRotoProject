@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { autorizarRoles, requerirAutenticacion } from '../../middlewares/autorizarRoles.js';
 import {
-  consultarDisponibilidadVenta, listarBorradoresParaPrecios, listarProductosParaPrecios, resolverPreciosBorrador
+  consultarDisponibilidadVenta, consultarPrecioSugerido, listarBorradoresParaPrecios, listarProductosParaPrecios, resolverPreciosBorrador
 } from './precioVenta.repository.js';
 import { confirmarVenta } from './confirmarVenta.service.js';
 
@@ -16,6 +16,15 @@ const idRuta = valor => /^\d+$/.test(valor) ? Number(valor) : NaN;
 
 router.get('/productos', async (_req, res) => {
   res.json({ productos: await listarProductosParaPrecios() });
+});
+router.get('/productos/:idSku/precio', async (req, res) => {
+  const idSku = idRuta(req.params.idSku);
+  const segmentos = { Estatal: 'B2G', Privado: 'B2B', Particular: 'B2C' };
+  const segmento = typeof req.query.tipo === 'string' && Object.hasOwn(segmentos, req.query.tipo) ? segmentos[req.query.tipo] : null;
+  if (!enteroPositivo(idSku) || !segmento) return res.status(400).json({ mensaje: 'Selecciona un SKU y un tipo de cliente válidos.' });
+  const precio = await consultarPrecioSugerido(idSku, segmento);
+  if (!precio) return res.status(404).json({ mensaje: 'El SKU no está disponible en el catálogo.' });
+  return res.json(precio);
 });
 router.get('/productos/:idSku/disponibilidad', async (req, res) => {
   const idSku = idRuta(req.params.idSku);

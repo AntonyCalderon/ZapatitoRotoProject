@@ -2,10 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import OrdenesEmitidas from '../components/OrdenesEmitidas'
 import { obtenerEmitidas } from '../services/ordenCompraService'
+import { consultaAutomatica } from '../utils/consultaAutomatica'
 
 export default function ComprasEmitidasPage() {
   const navigate = useNavigate()
-  const consulta = useQuery({ queryKey: ['compras', 'emitidas'], queryFn: obtenerEmitidas, staleTime: 0 })
+  const consulta = useQuery({ ...consultaAutomatica, queryKey: ['compras', 'emitidas'], queryFn: obtenerEmitidas, staleTime: 0 })
   return <>
     <div className="ops-page-heading"><div><p className="ops-eyebrow">COMPRAS</p><h1>Órdenes emitidas</h1><p>Consulta la recepción, confirma y cierra las compras completadas.</p></div></div>
     {consulta.isPending ? <p role="status">Cargando órdenes emitidas…</p> : consulta.isError ?

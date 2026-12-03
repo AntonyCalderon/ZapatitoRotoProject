@@ -58,7 +58,7 @@ function descargar(tipo) {
     try {
       const documento = await documentoParaPdf(idVenta(req), req.usuario.id_usuario, tipo,
         validarId(req.params.idDocumento, 'El documento indicado no es válido.', 'DOCUMENTO_INVALIDO'));
-      return res.attachment(`${documento.serie}-${documento.numero}.pdf`).send(pdfComprobante(documento));
+      return res.attachment(`${documento.serie}-${documento.numero}.pdf`).send(await pdfComprobante(documento));
     } catch (error) {
       if (error.publico) return res.status(error.status).json({ codigo: error.codigo, mensaje: error.message });
       throw error;

@@ -1,6 +1,8 @@
+import { useConfirmacion } from '../components/ConfirmacionProvider'
+import { useMensajeTemporal } from '../hooks/useMensajeTemporal'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import CuadriculaTallas from '../components/CuadriculaTallas'
 import ResumenCostoAdquisicion from '../components/ResumenCostoAdquisicion'
 import {
@@ -34,6 +36,8 @@ HU02: dentro de un borrador, el comprador elige modelo y color, indica cantidade
 y guarda las líneas. Ruta: /compras/borrador/:idOrden/productos
 */
 export default function SeleccionCompraPage() {
+  const navigate = useNavigate()
+  const solicitarConfirmacion = useConfirmacion()
   const idOrden = Number(useParams().idOrden)
   const idValido = Number.isSafeInteger(idOrden) && idOrden > 0
   const clienteConsultas = useQueryClient()
@@ -50,7 +54,7 @@ export default function SeleccionCompraPage() {
   const [cargando, setCargando] = useState(idValido)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(idValido ? '' : 'El borrador indicado no es válido.')
-  const [mensaje, setMensaje] = useState('')
+  const [mensaje, setMensaje] = useMensajeTemporal('')
 
   const editable = estado === 'BORRADOR'
   const haySinGuardar = !lineasIguales(lineas, guardadas)
@@ -191,10 +195,11 @@ export default function SeleccionCompraPage() {
     }
   }
 
-  const confirmarSalida = (e: React.MouseEvent) => {
-    if (haySinGuardar && !window.confirm('Tienes cambios sin guardar. ¿Deseas salir sin guardar?')) {
-      e.preventDefault()
-    }
+  const confirmarSalida = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!haySinGuardar) return
+    e.preventDefault()
+    const destino = e.currentTarget.getAttribute('href')
+    if (await solicitarConfirmacion('Tienes cambios sin guardar. ¿Deseas salir sin guardar?') && destino) navigate(destino)
   }
 
   const paresPorModelo = resumirPorModelo(lineas)

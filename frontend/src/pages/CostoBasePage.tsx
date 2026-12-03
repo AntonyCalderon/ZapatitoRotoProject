@@ -1,3 +1,4 @@
+import { useMensajeTemporal } from '../hooks/useMensajeTemporal'
 import { useEffect, useState } from 'react';
 
 import {
@@ -28,10 +29,13 @@ export default function CostoBasePage() {
   const [consultando, setConsultando] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
-  const [mensaje, setMensaje] = useState('');
+  const [mensaje, setMensaje] = useMensajeTemporal('');
   const [error, setError] = useState('');
+  const [consultaFallida, setConsultaFallida] = useState(false);
+  const [registradoAhora, setRegistradoAhora] = useState(false);
 
   const seleccionCompleta = Boolean(idModelo && idTalla);
+
 
   // Apenas se abre el formulario, pedimos las opciones a Express.
   useEffect(() => {
@@ -57,6 +61,8 @@ export default function CostoBasePage() {
     let vigente = true;
 
     setCostoActual(null);
+    setConsultaFallida(false);
+    setRegistradoAhora(false);
     setImporte('');
     setMensaje('');
     setError('');
@@ -80,6 +86,7 @@ export default function CostoBasePage() {
         }
       } catch (err) {
         if (vigente) {
+          setConsultaFallida(true);
           setError(
             err instanceof Error ? err.message : 'Error al consultar el costo.'
           );
@@ -113,15 +120,20 @@ export default function CostoBasePage() {
     setError('');
     setMensaje('');
 
-    if (!seleccionCompleta || consultando || costoActual !== null) {
+    if (!seleccionCompleta || consultando || guardando || consultaFallida || costoActual !== null) {
       return;
     }
 
     const monto = importe.trim();
 
+    if (monto !== '' && Number.isFinite(Number(monto)) && Number(monto) <= 0) {
+      setError('El costo debe ser mayor que cero.');
+      return;
+    }
+
     // Aceptamos importes positivos con máximo dos decimales.
     if (!/^\d+(?:\.\d{1,2})?$/.test(monto) || Number(monto) <= 0) {
-      setError('Ingresa un costo mayor que cero, con máximo dos decimales.');
+      setError('Ingresa un importe válido con máximo dos decimales.');
       return;
     }
 
@@ -136,6 +148,7 @@ export default function CostoBasePage() {
 
       // El backend confirmó el INSERT. Mostramos el costo registrado.
       setCostoActual(resultado.costo.costo_vigente);
+      setRegistradoAhora(true);
       setImporte('');
       setMensaje('Costo base registrado correctamente.');
     } catch (err) {
@@ -151,7 +164,7 @@ export default function CostoBasePage() {
     <div className="min-w-0">
       <div className="min-w-0">
         {/* Formulario de la HU23. */}
-        <section className="max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section className="mx-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
   
           <header className="border-b border-slate-200 px-6 py-7 sm:px-10">
             <h2 className="text-xl font-bold text-slate-900">
@@ -239,7 +252,7 @@ export default function CostoBasePage() {
                     ? '—'
                     : costoActual !== null
                       ? `S/ ${costoActual}`
-                      : error
+                      : consultaFallida
                         ? 'No disponible'
                         : 'Sin costo registrado'}
               </strong>
@@ -266,20 +279,15 @@ export default function CostoBasePage() {
                   costoActual !== null ||
                   guardando ||
                   cargando ||
-                  Boolean(error)
+                  consultaFallida
                 }
-                onChange={(e) => setImporte(e.target.value)}
+                onChange={(e) => { setImporte(e.target.value); setError(''); }}
                 className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-slate-100"
               />
   
-              <p className="mt-2 text-sm text-slate-500">
-                El costo debe ser mayor que cero. El flete se registra por separado.
-              </p>
-  
-              {costoActual !== null && (
+              {costoActual !== null && !registradoAhora && (
                 <p className="mt-2 text-sm text-amber-700">
-                  Este modelo y talla ya tienen costo. Su actualización
-                  corresponde a otra funcionalidad.
+                  Este modelo con su respectiva talla ya tienen costo.
                 </p>
               )}
             </div>
@@ -322,7 +330,7 @@ export default function CostoBasePage() {
                   costoActual !== null ||
                   guardando ||
                   cargando ||
-                  Boolean(error)
+                  consultaFallida
                 }
                 className="rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:hover:bg-slate-300"
               >

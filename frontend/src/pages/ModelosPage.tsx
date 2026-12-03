@@ -1,3 +1,5 @@
+import { useConfirmacion } from '../components/ConfirmacionProvider'
+import { useMensajeTemporal } from '../hooks/useMensajeTemporal'
 
 import { useEffect, useState } from 'react'
 
@@ -10,6 +12,7 @@ import {
 } from '../services/modeloService'
 
 export default function ModelosPage() {
+  const solicitarConfirmacion = useConfirmacion()
   // Lista de modelos obtenidos desde PostgreSQL.
   const [modelos, setModelos] = useState<Modelo[]>([])
 
@@ -29,7 +32,7 @@ export default function ModelosPage() {
 
   // Mensajes de respuesta.
   const [error, setError] = useState('')
-  const [mensaje, setMensaje] = useState('')
+  const [mensaje, setMensaje] = useMensajeTemporal('')
 
   // Consulta todos los modelos registrados.
   const cargarModelos = async () => {
@@ -135,7 +138,7 @@ export default function ModelosPage() {
   const cambiarEstado = async (modelo: Modelo) => {
     const nuevoEstado = !modelo.activo
 
-    const confirmado = window.confirm(
+    const confirmado = await solicitarConfirmacion(
       nuevoEstado
         ? `¿Deseas activar el modelo "${modelo.nombre_modelo}"?`
         : `¿Deseas desactivar el modelo "${modelo.nombre_modelo}"?`

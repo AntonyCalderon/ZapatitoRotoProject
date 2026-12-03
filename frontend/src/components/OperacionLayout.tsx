@@ -1,3 +1,4 @@
+import { useConfirmacion } from './ConfirmacionProvider'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
@@ -14,6 +15,7 @@ const modulos = [
 ] as const
 
 export default function OperacionLayout() {
+  const solicitarConfirmacion = useConfirmacion()
   const user = useAuthStore(s => s.user)
   const logout = useAuthStore(s => s.logout)
   const navigate = useNavigate()
@@ -26,17 +28,21 @@ export default function OperacionLayout() {
   const disponibles = modulos.filter(m => user?.roles.includes(m.rol))
   const actual = disponibles.find(m => pathname.startsWith(m.ruta)) ?? disponibles[0]
   const enOtraSeccionAlmacen = /^\/almacen\/(?:pendientes-despacho|kardex)(?:\/|$)/i.test(pathname)
-  const confirmar = () => !dirty || window.confirm('Tienes cambios sin guardar. ¿Deseas salir sin guardar?')
-  const navegar = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!confirmar()) {
+  const confirmar = async () => !dirty || await solicitarConfirmacion('Tienes cambios sin guardar. ¿Deseas salir sin guardar?')
+  const navegar = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (dirty) {
       e.preventDefault()
+      const destino = e.currentTarget.getAttribute('href')
+      if (!await confirmar()) return
+      setMenu(false); setDirty(false)
+      if (destino) navigate(destino)
       return
     }
     setMenu(false)
     setDirty(false)
   }
   const salir = async () => {
-    if (!confirmar()) return
+    if (!await confirmar()) return
     setSaliendo(true); setError('')
     try { await cerrarSesion(); logout(); navigate('/login', { replace: true }) }
     catch { setError('No se pudo cerrar la sesión. Inténtalo nuevamente.') }
@@ -57,7 +63,7 @@ export default function OperacionLayout() {
         {disponibles.map(m => (
           <NavLink
             key={m.ruta} to={m.ruta} end={m.rol === 'Compras' && /^\/compras\/(?:emitidas|historico)(?:\/|$)/.test(pathname) || m.rol === 'Almacen' && enOtraSeccionAlmacen || m.rol === 'Ventas'} onClick={navegar}
-            className={({ isActive }) => `ops-nav-link ${isActive || pathname === '/inicio' && actual === m ? 'is-active' : ''}`}
+            className={({ isActive }) => `ops-nav-link ${isActive || m.rol === 'Ventas' && /^\/ventas\/(?:borradores|precios)(?:\/|$)/.test(pathname) || pathname === '/inicio' && actual === m ? 'is-active' : ''}`}
           >
             <OpIcon name={m.icono} />{m.rol === 'Almacen' ? 'Pendientes de recepción' : m.titulo}
           </NavLink>

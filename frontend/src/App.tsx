@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
 import ProtectedRoute from './components/ProtectedRoute'
+import ConfirmacionProvider from './components/ConfirmacionProvider'
 import AdminRoute from './components/AdminRoute'
 import ComprasRoute from './components/ComprasRoute'
 import AdminLayout from './components/AdminLayout'
@@ -12,6 +13,7 @@ import PendientesDespachoPage from './pages/PendientesDespachoPage'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import CostoBasePage from './pages/CostoBasePage'
+import ProveedorPage from './pages/ProveedorPage'
 import ModelosPage from './pages/ModelosPage'
 import TallasPage from './pages/TallasPage'
 import ColoresPage from './pages/ColoresPage'
@@ -47,6 +49,7 @@ export function InicioRoute() {
 function App() {
   return (
     <BrowserRouter>
+      <ConfirmacionProvider>
       <Routes>
         {/* Al abrir el sistema, mostramos el login. */}
         <Route path="/" element={<Navigate to="/login" replace />} />
@@ -89,6 +92,7 @@ function App() {
             {/* Funcionalidades exclusivas del Administrador. */}
             <Route element={<AdminRoute />}>
               <Route path="/usuarios" element={<UsuariosPage />} />
+              <Route path="/proveedor" element={<ProveedorPage />} />
               {/* HU22: márgenes de utilidad por tipo de cliente. */}
               <Route path="/margenes" element={<MargenesPage />} />
               {/* HU23: registro de costos base de Lima. */}
@@ -120,6 +124,7 @@ function App() {
         {/* Si la dirección no existe, regresamos al login. */}
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+      </ConfirmacionProvider>
     </BrowserRouter>
   )
 }

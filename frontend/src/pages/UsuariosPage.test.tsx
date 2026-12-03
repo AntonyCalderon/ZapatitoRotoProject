@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '../test/renderConConfirmacion'
 import UsuariosPage from './UsuariosPage'
 import { useAuthStore } from '../store/authStore'
 
@@ -68,8 +68,8 @@ describe('gestión de usuarios', () => {
     const filaAdmin = (await screen.findByText('admin@ejemplo.com')).closest('tr')!
     expect(within(filaAdmin).getByRole('button', { name: 'Desactivar' })).toBeDisabled()
     const fila = screen.getByText('ana@ejemplo.com').closest('tr')!
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     fireEvent.click(within(fila).getByRole('button', { name: 'Desactivar' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmar' }))
     expect(await within(fila).findByText('Inactivo')).toBeInTheDocument()
     fireEvent.click(within(fila).getByRole('button', { name: 'Activar' }))
     expect(await within(fila).findByText('Activo')).toBeInTheDocument()

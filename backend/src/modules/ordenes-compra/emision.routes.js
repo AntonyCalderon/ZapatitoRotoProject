@@ -27,7 +27,7 @@ router.get('/:id/pdf', async (req,res) => {
     to_char(fecha_emision AT TIME ZONE 'America/Lima','DD/MM/YYYY') AS fecha
     FROM orden_compra WHERE id_orden_compra=$1 AND documento_emitido IS NOT NULL`, [id]);
   if (!orden) throw fallo(404, 'Documento no disponible.');
-  res.attachment(orden.codigo + '.pdf').send(pdfOrden(orden));
+  res.attachment(orden.codigo + '.pdf').send(await pdfOrden(orden));
 });
 router.use((error, _req, res, _next) => {
   if (!error.status) console.error('Error en emisión de compra', error);

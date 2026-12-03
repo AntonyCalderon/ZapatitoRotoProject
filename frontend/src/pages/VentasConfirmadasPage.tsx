@@ -1,6 +1,7 @@
+import { useMensajeTemporal } from '../hooks/useMensajeTemporal'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { fechaCompra, OpIcon, soles } from '../components/OperacionUI'
 import {
   anularComprobante, codigoComprobante, consultarVentaConfirmada, emitirComprobante, enviarADespacho,
@@ -10,6 +11,7 @@ import {
 } from '../services/ventaConfirmadaService'
 import { useAuthStore } from '../store/authStore'
 import { formatearTalla } from '../utils/lineasCompra'
+import '../ventas.css'
 
 // HU14 (PROYEC-25) emitir comprobante y HU15 (PROYEC-26) enviar a despacho.
 const rutaBase = '/ventas/confirmadas'
@@ -68,7 +70,7 @@ function Bandeja({ vendedor }: { vendedor: number | undefined }) {
     queryKey: ['ventas', vendedor, 'confirmadas'],
     queryFn: ({ signal }) => listarVentasConfirmadas(signal),
   })
-  return <div className="mx-auto w-full max-w-6xl">
+  return <div className="sales-workspace">
     <div className="ops-page-heading"><div>
       <p className="ops-eyebrow">VENTAS CONFIRMADAS</p><h1>Comprobantes y despacho</h1>
       <p>Emite el comprobante de cada venta confirmada y envíala a Almacén.</p>
@@ -113,11 +115,13 @@ function Bandeja({ vendedor }: { vendedor: number | undefined }) {
 type Accion = 'emitir' | 'anular' | 'enviar' | null
 
 function Detalle({ vendedor, idVenta }: { vendedor: number | undefined; idVenta: string }) {
+  const [parametros] = useSearchParams()
+  const enEnvio = parametros.get('vista') === 'almacen'
   const client = useQueryClient()
   const clave = ['ventas', vendedor, 'confirmadas', idVenta]
   const consulta = useQuery({ queryKey: clave, queryFn: ({ signal }) => consultarVentaConfirmada(idVenta, signal) })
   const [accion, setAccion] = useState<Accion>(null)
-  const [mensaje, setMensaje] = useState<{ titulo: string; detalle?: string } | null>(null)
+  const [mensaje, setMensaje] = useMensajeTemporal<{ titulo: string; detalle?: string } | null>(null)
   const [direccion, setDireccion] = useState<string | null>(null)
   const [tipoDocumento, setTipoDocumento] = useState<'O/C' | 'O/S'>('O/C')
   const [numeroDocumento, setNumeroDocumento] = useState('')
@@ -163,9 +167,9 @@ function Detalle({ vendedor, idVenta }: { vendedor: number | undefined; idVenta:
 
   const encabezado = <div className="ops-page-heading">
     <div><p className="ops-eyebrow">VENTAS CONFIRMADAS</p>
-      <h1>Venta <span className="ops-heading-id">#{idVenta}</span></h1>
+      <h1>{enEnvio ? 'Envío a Almacén' : 'Comprobante y documento estatal'}</h1>
       {datos && <p>{datos.venta.razon_social_nombre} · {datos.venta.segmento}</p>}</div>
-    <Link className="ops-btn" to={rutaBase}>Volver a ventas confirmadas</Link>
+    <Link className="ops-btn" to={enEnvio ? `${rutaBase}/${idVenta}` : rutaBase}>{enEnvio ? 'Volver a comprobantes' : 'Volver a ventas confirmadas'}</Link>
   </div>
 
   if (consulta.isPending) return <>{encabezado}<p role="status" className="ops-card ops-loading">Cargando venta…</p></>
@@ -196,27 +200,25 @@ function Detalle({ vendedor, idVenta }: { vendedor: number | undefined; idVenta:
     emision.reset(); anulacion.reset(); envio.reset(); setMensaje(null); setAccion(siguiente)
   }
 
-  return <div className="mx-auto w-full max-w-6xl">
+  return <div className="sales-workspace">
     {encabezado}
     {mensaje && <div className="ops-alert ops-alert-success" role="status"><OpIcon name="check" />
       <div><strong>{mensaje.titulo}</strong>{mensaje.detalle && <p>{mensaje.detalle}</p>}</div></div>}
 
-    <section className="ops-card" aria-labelledby="titulo-datos-venta">
-      <div className="ops-card-heading">
-        <div className="ops-section-title"><span className="ops-section-icon"><OpIcon name="documento" /></span>
-          <div><h2 id="titulo-datos-venta">Datos de la venta</h2>
-            {venta.fecha_confirmacion && <p>Confirmada el {fechaCompra(venta.fecha_confirmacion)}</p>}</div></div>
-        <EstadoVenta estado={venta.estado} />
+    {!enEnvio && <>
+
+    <section className="ops-card" aria-label="Datos del cliente">
+      <div className="ops-card-heading"><h2>Datos del cliente</h2></div>
+      <div className="sales-customer-fields">
+        <div><p className="ops-muted">Cliente / entidad</p><strong>{venta.razon_social_nombre}</strong></div>
+        <div><p className="ops-muted">{venta.tipo_documento}</p><strong>{venta.numero_documento}</strong></div>
+        {pendiente && !vigente ? <label className="ops-field sales-customer-address">Dirección fiscal y de entrega
+          <input className={campo} value={direccionActual} maxLength={255} disabled={ocupado}
+            autoComplete="street-address" placeholder="Av., número, distrito, provincia"
+            onChange={e => setDireccion(e.target.value)} />
+        </label> : <div className="sales-customer-address"><p className="ops-muted">Dirección fiscal y de entrega</p>
+          <strong>{venta.direccion || 'No registrada'}</strong></div>}
       </div>
-      <dl className="ops-order-meta">
-        <div><dt>Cliente</dt><dd>{venta.razon_social_nombre}</dd></div>
-        <div><dt>{venta.tipo_documento}</dt><dd>{venta.numero_documento}</dd></div>
-        <div><dt>Documento de respaldo</dt><dd>{venta.numero_documento_cliente
-          ? `${venta.tipo_documento_cliente ?? ''} ${venta.numero_documento_cliente}`.trim()
-          : <span className="ops-muted">No registrado</span>}</dd></div>
-        <div><dt>Comprobante</dt><dd>{vigente ? `${vigente.tipo} ${codigoComprobante(vigente)}`
-          : <span className="ops-muted">Pendiente de emisión</span>}</dd></div>
-      </dl>
     </section>
 
     {pendiente && venta.segmento === 'B2G' && !vigente &&
@@ -246,8 +248,8 @@ function Detalle({ vendedor, idVenta }: { vendedor: number | undefined; idVenta:
         <span className="ops-badge">{propuesto.tipo ?? 'Por definir'}</span></div>
       <div className="grid gap-5 p-6 sm:grid-cols-[1fr_260px]">
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
-          <div><dt className="ops-muted">Cliente / entidad</dt><dd className="font-semibold">{venta.razon_social_nombre}</dd></div>
-          <div><dt className="ops-muted">{venta.tipo_documento}</dt><dd className="font-semibold">{venta.numero_documento}</dd></div>
+          <div><dt className="ops-muted">Tipo de comprobante</dt><dd className="font-semibold">{propuesto.tipo ?? 'Por definir'}</dd></div>
+          <div><dt className="ops-muted">Moneda</dt><dd className="font-semibold">Soles (PEN)</dd></div>
         </dl>
         <div className="ops-order-summary" aria-label="Importes del comprobante">
           <div>Subtotal <strong>{soles(venta.subtotal)}</strong></div>
@@ -258,10 +260,6 @@ function Detalle({ vendedor, idVenta }: { vendedor: number | undefined; idVenta:
       {propuesto.motivo
         ? <p className="ops-alert ops-alert-error" role="alert">{propuesto.motivo}</p>
         : <div className="ops-card-actions">
-          <label className="ops-field">Dirección fiscal y de entrega
-            <input className={campo} value={direccionActual} maxLength={255} disabled={ocupado}
-              placeholder="Av., número, distrito, provincia" onChange={e => setDireccion(e.target.value)} />
-          </label>
           <button type="button" className="ops-btn ops-btn-primary" disabled={ocupado || !direccionValida}
             onClick={() => abrir('emitir')}>Revisar y emitir comprobante</button>
         </div>}
@@ -285,42 +283,22 @@ function Detalle({ vendedor, idVenta }: { vendedor: number | undefined; idVenta:
           <td><a className="ops-btn ops-btn-small" href={d.pdf} aria-label={`Descargar ${d.titulo} PDF`}>PDF</a></td>
         </tr>)}</tbody>
       </table></div>
+      {vigente && <div className="ops-card-actions"><span className="ops-muted">{pares} pares · {venta.segmento}</span>
+        <Link className="ops-btn ops-btn-primary" to={`${rutaBase}/${idVenta}?vista=almacen`}>Revisar envío a Almacén</Link></div>}
     </section>}
 
-    <section className="ops-card" aria-labelledby="titulo-productos-venta">
-      <div className="ops-card-heading"><div>
-        <h2 id="titulo-productos-venta">Productos de la venta <span className="ops-count">{lineas.length}</span></h2>
-        <p>Precios congelados al confirmar la venta.</p></div></div>
-      <div className="ops-table-scroll"><table className="ops-table ops-product-table" aria-label="Productos de la venta">
-        <thead><tr><th>Modelo</th><th>Color</th><th>Talla</th><th className="ops-number">Pares</th>
-          <th className="ops-number">Precio por par con IGV</th><th className="ops-number">Importe sin IGV</th></tr></thead>
-        <tbody>{lineas.map(linea => <tr key={linea.id_sku}>
-          <td><strong>{linea.modelo}</strong><small className="ops-row-note">{linea.codigo_sku}</small></td>
-          <td>{linea.color}</td><td><span className="ops-size-badge">{formatearTalla(linea.talla)}</span></td>
-          <td className="ops-number"><strong>{linea.cantidad}</strong></td>
-          <td className="ops-number">{soles(linea.precio_con_igv)}</td><td className="ops-number">{soles(linea.importe)}</td>
-        </tr>)}</tbody>
-      </table></div>
-      <div className="flex justify-end border-t border-slate-200 p-6">
-        <div className="ops-order-summary w-full sm:w-72" aria-label="Totales de la venta">
-          <div>Subtotal <strong>{soles(venta.subtotal)}</strong></div>
-          <div>IGV{venta.tasa_igv && ` (${Math.round(Number(venta.tasa_igv) * 100)} %)`} <strong>{soles(venta.igv)}</strong></div>
-          <div className="ops-grand-total">Total <strong>{soles(venta.total)}</strong></div>
-        </div>
-      </div>
-    </section>
+    </>}
 
-    <section className="ops-card" aria-labelledby="titulo-envio-almacen">
+    {enEnvio && <section className="ops-card" aria-labelledby="titulo-envio-almacen">
       <div className="ops-card-heading">
         <div className="ops-section-title"><span className="ops-section-icon"><OpIcon name="caja" /></span>
-          <div><h2 id="titulo-envio-almacen">Envío a Almacén</h2>
+          <div><p>Comprobante emitido</p><h2 id="titulo-envio-almacen">{vigente ? codigoComprobante(vigente) : 'Pendiente de emisión'}</h2>
             <p>{despacho ? `Orden ${despacho.codigo} · ${despacho.estado}`
               : motivoEnvio ?? 'Revisa los pares y el destino antes de enviar la orden.'}</p></div></div>
         {despacho && <span className="ops-badge ops-badge-draft">{despacho.estado}</span>}
       </div>
       {(vigente || despacho) && <>
-        <dl className="ops-order-meta">
-          <div><dt>Comprobante emitido</dt><dd>{vigente ? codigoComprobante(vigente) : '—'}</dd></div>
+        <dl className="ops-order-meta sales-dispatch-meta">
           <div><dt>Cliente / entidad</dt><dd>{venta.razon_social_nombre}</dd></div>
           <div><dt>Destino de entrega</dt><dd>{venta.direccion ?? 'Por definir'}</dd></div>
           <div><dt>Documento estatal</dt><dd>{venta.numero_documento_cliente ?? 'No aplica'}</dd></div>
@@ -337,7 +315,7 @@ function Detalle({ vendedor, idVenta }: { vendedor: number | undefined; idVenta:
       {!despacho && <div className="ops-card-actions"><span className="ops-muted">{pares} {pares === 1 ? 'par' : 'pares'}</span>
         <button type="button" className={`ops-btn ${motivoEnvio ? '' : 'ops-btn-primary'}`}
           disabled={ocupado || Boolean(motivoEnvio)} onClick={() => abrir('enviar')}>Enviar a Almacén</button></div>}
-    </section>
+    </section>}
 
     {accion === 'emitir' && <Dialogo titulo={`Emitir ${propuesto.tipo?.toLowerCase()} ${propuesto.serie}`}
       ocupado={emision.isPending} error={emision.isError ? emision.error.message : ''}
