@@ -33,6 +33,7 @@ import salidaRoutes from './modules/almacen/salida.routes.js';
 import clienteVentaRoutes from './modules/ventas/clienteVenta.routes.js';
 import precioVentaRoutes from './modules/ventas/precioVenta.routes.js';
 import ventaConfirmadaRoutes from './modules/ventas/ventaConfirmada.routes.js';
+import proveedorRoutes from './modules/proveedores/proveedor.routes.js';
 
 
 // HU02: selección de modelos, colores y tallas dentro de un borrador de compra.
@@ -50,6 +51,7 @@ app.use(sessionMiddleware);
 // Después registramos las rutas de autenticación.
 app.use('/api/auth', authRoutes);
 app.use('/api/usuarios', usuarioRoutes);
+app.use('/api/proveedores', proveedorRoutes);
 
 // Registra las rutas del módulo de costos base.
 app.use('/api/costos-base', costoBaseRoutes);

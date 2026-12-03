@@ -12,6 +12,7 @@ export async function listarMargenes() {
            m.porcentaje, m.fecha_actualizacion
     FROM tipo_cliente t
     LEFT JOIN margen_utilidad m ON m.segmento = t.segmento
+    WHERE (t.nombre, t.segmento) IN (('Estatal', 'B2G'), ('Privado', 'B2B'), ('Particular', 'B2C'))
     ORDER BY t.id_tipo_cliente
   `);
 

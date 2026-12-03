@@ -4,10 +4,14 @@ import { Link,useParams } from 'react-router-dom'
 import { listarPendientesRecepcion,consultarRecepcion,confirmarRecepcionCompleta,type ResultadoRecepcion } from '../services/recepcionService'
 import { formatearTalla } from '../utils/lineasCompra'
 import { OpIcon } from '../components/OperacionUI'
+import { useConfirmacion } from '../components/ConfirmacionProvider'
+import { useMensajeTemporal } from '../hooks/useMensajeTemporal'
 import '../recepcion.css'
 
 const fecha=new Intl.DateTimeFormat('es-PE',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Lima'})
 export default function PendientesRecepcionPage() {
+  const solicitarConfirmacion = useConfirmacion()
+  const [avisoRecepcion,setAvisoRecepcion] = useMensajeTemporal(false)
   const {id}=useParams(),client=useQueryClient()
   const [verificadas,setVerificadas]=useState<number[]>([]),[registrando,setRegistrando]=useState(false)
   const [resultado,setResultado]=useState<ResultadoRecepcion|null>(null),[error,setError]=useState('')
@@ -15,16 +19,16 @@ export default function PendientesRecepcionPage() {
   const lista=useQuery({queryKey:['recepcion','pendientes'],enabled:!id,queryFn:({signal})=>listarPendientesRecepcion(signal),retry:false})
   const detalle=useQuery({queryKey:['recepcion','orden',id],enabled:Boolean(id)&&!resultado,queryFn:({signal})=>consultarRecepcion(id!,signal),retry:false})
   useEffect(()=>{setVerificadas([]);clave.current=null},[detalle.data])
-  useEffect(()=>{setResultado(null);setError('');setVerificadas([]);clave.current=null},[id])
+  useEffect(()=>{setResultado(null);setAvisoRecepcion(false);setError('');setVerificadas([]);clave.current=null},[id,setAvisoRecepcion])
   const consulta=id?detalle:lista,lineas=detalle.data?.lineas??[]
   const pares=lineas.reduce((a,l)=>a+l.cantidad,0)
   const todas=lineas.length>0&&lineas.every(l=>verificadas.includes(l.id_detalle_compra))
   async function confirmar() {
     if(!id||!detalle.data||!todas||enviando.current||resultado)return
-    if(!window.confirm(`Confirmar recepción de ${detalle.data.codigo}: ${pares} pares. Se registrará la entrada al inventario. ¿Verificaste los códigos y todas las cantidades físicas?`))return
+    if(!await solicitarConfirmacion(`Confirmar recepción de ${detalle.data.codigo}: ${pares} pares. Se registrará la entrada al inventario. ¿Verificaste los códigos y todas las cantidades físicas?`, { titulo: 'Confirmar recepción física', textoConfirmar: 'Confirmar recepción' }))return
     enviando.current=true;setRegistrando(true);setError('');clave.current??=crypto.randomUUID()
     try {
-      const recibido=await confirmarRecepcionCompleta(id,lineas,clave.current);setResultado(recibido)
+      const recibido=await confirmarRecepcionCompleta(id,lineas,clave.current);setResultado(recibido);setAvisoRecepcion(true)
       void client.invalidateQueries({queryKey:['recepcion','pendientes']})
       void client.invalidateQueries({queryKey:['inventario']})
     }catch(e){setError(e instanceof Error?e.message:'No se pudo confirmar la recepción.')}
@@ -32,7 +36,7 @@ export default function PendientesRecepcionPage() {
   }
   return <>
     <div className="ops-page-heading"><div><p className="ops-eyebrow">ALMACÉN</p><h1>{id?detalle.data?.codigo??'Detalle de recepción':'Recepciones de compras'}</h1><p>{id?detalle.data?.proveedor:'Consulta y verifica las compras pendientes de recepción.'}</p></div>{id&&<Link className="ops-btn" to="/almacen">Volver a pendientes</Link>}</div>
-    {resultado&&<div className="ops-alert ops-alert-success" role="status"><OpIcon name="check" /><div><strong>Lote verificado y recibido por Almacén</strong><p>{resultado.recepcion.pares} pares ingresados · {resultado.recepcion.usuario_almacen} · {fecha.format(new Date(resultado.recepcion.fecha_recepcion))}</p></div></div>}
+    {avisoRecepcion&&resultado&&<div className="ops-alert ops-alert-success" role="status"><OpIcon name="check" /><div><strong>Lote verificado y recibido por Almacén</strong><p>{resultado.recepcion.pares} pares ingresados · {resultado.recepcion.usuario_almacen} · {fecha.format(new Date(resultado.recepcion.fecha_recepcion))}</p></div></div>}
     {error&&<div className="ops-alert ops-alert-error" role="alert">{error}</div>}
     {consulta.isPending?<div className="ops-card ops-loading" role="status">Consultando órdenes…</div>:consulta.isError?<div className="ops-alert ops-alert-error" role="alert">{consulta.error.message}<button className="ops-text-button" onClick={()=>void consulta.refetch()}>Reintentar</button></div>:
       <section className="ops-card recep-card">

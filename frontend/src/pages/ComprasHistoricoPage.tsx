@@ -1,20 +1,25 @@
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useMensajeTemporal } from '../hooks/useMensajeTemporal'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { consultarCompraCerrada, obtenerHistoricoCompras } from '../services/ordenCompraService'
 import { fechaCompra, soles } from '../components/OperacionUI'
+import { consultaAutomatica } from '../utils/consultaAutomatica'
 import '../recepcion.css'
 
 export default function ComprasHistoricoPage() {
   const { idOrden } = useParams()
   const location = useLocation()
-  const lista = useQuery({ queryKey: ['compras', 'historico'], queryFn: obtenerHistoricoCompras, enabled: !idOrden, staleTime: 0 })
+  const [mensaje, setMensaje] = useMensajeTemporal('')
+  useEffect(() => { setMensaje(location.state?.mensaje ?? '') }, [location.key, location.state, setMensaje])
+  const lista = useQuery({ ...consultaAutomatica, queryKey: ['compras', 'historico'], queryFn: obtenerHistoricoCompras, enabled: !idOrden, staleTime: 0 })
   const detalle = useQuery({ queryKey: ['compras', 'historico', idOrden], queryFn: () => consultarCompraCerrada(Number(idOrden)), enabled: !!idOrden, staleTime: 0 })
   const consulta = idOrden ? detalle : lista
   const orden = detalle.data?.orden
   return <>
     <div className="ops-page-heading"><div><p className="ops-eyebrow">COMPRAS</p><h1>{idOrden ? orden?.codigo || 'Detalle de compra cerrada' : 'Histórico de compras'}</h1><p>Compras finalizadas con sus documentos y trazabilidad.</p></div>
-      {idOrden ? <Link className="ops-btn" to="/compras/historico">Volver al histórico</Link> : <button className="ops-btn" onClick={() => void lista.refetch()}>Actualizar histórico</button>}</div>
-    {location.state?.mensaje && <p className="ops-alert ops-alert-success" role="status">{location.state.mensaje}</p>}
+      {idOrden && <Link className="ops-btn" to="/compras/historico">Volver al histórico</Link>}</div>
+    {mensaje && <p className="ops-alert ops-alert-success" role="status">{mensaje}</p>}
     {consulta.isPending ? <p role="status">Cargando histórico…</p> : consulta.isError ? <div role="alert" className="ops-alert ops-alert-error">{consulta.error.message} <button className="ops-text-button" onClick={() => void consulta.refetch()}>Reintentar</button></div> :
       idOrden && orden ? <>
         <section className="ops-card">

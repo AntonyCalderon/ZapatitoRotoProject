@@ -8,6 +8,7 @@ import {
 } from '../services/despachoService'
 import { useAuthStore } from '../store/authStore'
 import { formatearTalla } from '../utils/lineasCompra'
+import { useMensajeTemporal } from '../hooks/useMensajeTemporal'
 
 const rutaCola = '/almacen/pendientes-despacho'
 const tarjeta = 'rounded-2xl border border-slate-200 bg-white shadow-sm'
@@ -189,6 +190,7 @@ export default function PendientesDespachoPage() {
   const puedeRegistrar = useAuthStore(s => s.user?.roles.includes('Almacen') ?? false)
   // NUEVO: guarda el resultado cuando la salida ya se registró.
   const [salidaRegistrada, setSalidaRegistrada] = useState<SalidaRegistrada | null>(null)
+  const [avisoSalida, setAvisoSalida] = useMensajeTemporal(false)
 
   const consulta = useQuery<{ despacho: DetalleDespacho } | { despachos: DespachoPendiente[] }>({
     queryKey: ['pendientes-despacho', idDespacho],
@@ -202,12 +204,13 @@ export default function PendientesDespachoPage() {
   // NUEVO: la mutación evita repetir la petición mientras está en curso (doble clic).
   const registrar = useMutation({
     mutationFn: (id: number) => registrarSalida(id),
-    onSuccess: datos => setSalidaRegistrada(datos),
+    onSuccess: datos => { setSalidaRegistrada(datos); setAvisoSalida(true) },
   })
 
   // NUEVO: al cambiar de despacho se limpian el resultado y el error anteriores.
   useEffect(() => {
     setSalidaRegistrada(null)
+    setAvisoSalida(false)
     registrar.reset()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idDespacho])
@@ -226,7 +229,7 @@ export default function PendientesDespachoPage() {
       </div>
 
       {/* NUEVO: confirmación cuando la salida se registró correctamente. */}
-      {salidaRegistrada && (
+      {avisoSalida && salidaRegistrada && (
         <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
           <p className="font-semibold">{salidaRegistrada.mensaje}</p>
           <p className="mt-1">
@@ -235,6 +238,12 @@ export default function PendientesDespachoPage() {
           </p>
         </div>
       )}
+
+      {salidaRegistrada && <section className={`${tarjeta} p-5 text-sm text-slate-700`} aria-label="Resultado del despacho">
+        <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">{salidaRegistrada.despacho.codigo}</h2>
+          <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">Despachado</span></div>
+        <p className="mt-3">{salidaRegistrada.movimientos.reduce((total, movimiento) => total + movimiento.cantidad, 0)} pares entregados. La salida física ya está registrada.</p>
+      </section>}
 
       {!salidaRegistrada && consulta.isPending && <p role="status" className={`${tarjeta} p-5 text-sm text-slate-600`}>Consultando despachos…</p>}
       {!salidaRegistrada && consulta.isError && (

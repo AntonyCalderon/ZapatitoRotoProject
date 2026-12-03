@@ -284,10 +284,11 @@ test('el PDF se arma desde la copia guardada y aclara que no es válido ante SUN
   const { status, tipo, cuerpo } = await pedir('/18/comprobantes/30/pdf');
   assert.equal(status, 200);
   assert.match(tipo, /application\/pdf/);
-  const texto = cuerpo.toString('latin1');
-  assert.match(texto, /^%PDF-1\.4/);
-  assert.match(texto, /FACTURA F001-00000003/);
+  const { textoPdf } = await import('../../../test/helpers/pdfTexto.js');
+  assert.match(cuerpo.toString('latin1'), /^%PDF-1\.4/);
+  const texto = textoPdf(cuerpo);
+  assert.match(texto, /FACTURA\s+F001-00000003/);
   assert.match(texto, /NO VALIDO COMO COMPROBANTE ELECTRONICO ANTE SUNAT/);
-  assert.match(texto, /Importe total: S\/ 3681\.60/);
+  assert.match(texto, /Importe total\s+S\/ 3,681\.60/);
   assert.equal((await pedir('/18/comprobantes/abc/pdf')).cuerpo.codigo, 'DOCUMENTO_INVALIDO');
 });

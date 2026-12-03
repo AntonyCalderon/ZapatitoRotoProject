@@ -43,7 +43,9 @@ export default function ModeloCombobox({ valor, opciones, cambiar, etiqueta, des
         if (e.key === 'Enter' && abierto && visibles[activo]) { e.preventDefault(); elegir(visibles[activo]) }
         if (e.key === 'Tab') setAbierto(false)
       }} />
-    <button type="button" className="ops-model-toggle" aria-label={`Mostrar opciones: ${etiqueta}`} tabIndex={-1} disabled={disabled} onPointerDown={e => e.preventDefault()} onClick={() => { input.current?.focus(); setBuscar(false); setActivo(0); setAbierto(!abierto) }}>⌄</button>
+    <button type="button" className="ops-model-toggle" aria-label={`Mostrar opciones: ${etiqueta}`} tabIndex={-1} disabled={disabled} onPointerDown={e => e.preventDefault()} onClick={() => { input.current?.focus(); setBuscar(false); setActivo(0); setAbierto(!abierto) }}>
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" aria-hidden="true"><path d="m4 5 3 3 3-3" /></svg>
+    </button>
     {abierto && !disabled && createPortal(<div id={id} role="listbox" aria-label="Modelos disponibles" className="ops-model-menu" style={posicion} onPointerDown={e => e.preventDefault()}>
       {visibles.length ? visibles.map((opcion, index) => <div key={opcion} id={`${id}-${index}`} role="option" aria-selected={index === activo} className={index === activo ? 'is-active' : ''} onMouseEnter={() => setActivo(index)} onClick={() => elegir(opcion)}>{opcion}</div>) : <p>No hay coincidencias</p>}
     </div>, document.body)}

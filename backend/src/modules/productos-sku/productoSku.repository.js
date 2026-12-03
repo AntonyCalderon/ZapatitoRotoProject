@@ -59,7 +59,7 @@ async function verificarComponentesActivos(cliente, idModelo, idTalla, idColor) 
   return null;
 }
 
-export async function crearProductoSku(idModelo, idTalla, idColor, codigoSku) {
+export async function crearProductoSku(idModelo, idTalla, idColor) {
   const cliente = await pool.connect();
   try {
     await cliente.query('BEGIN');
@@ -68,11 +68,16 @@ export async function crearProductoSku(idModelo, idTalla, idColor, codigoSku) {
       await cliente.query('ROLLBACK');
       return { producto: null, problema };
     }
+    // Evita que dos altas concurrentes reciban la misma abreviatura.
+    await cliente.query("SELECT pg_advisory_xact_lock(hashtext('producto_sku_codigo'))");
+    const { rows: [{ codigo }] } = await cliente.query(
+      'SELECT generar_codigo_sku($1, $2, $3) AS codigo', [idModelo, idColor, idTalla]
+    );
     const resultado = await cliente.query(
       `INSERT INTO producto_sku (codigo_sku, id_modelo, id_color, id_talla)
        VALUES ($1, $2, $3, $4)
        RETURNING id_sku, codigo_sku, id_modelo, id_color, id_talla, activo`,
-      [codigoSku, idModelo, idColor, idTalla]
+      [codigo, idModelo, idColor, idTalla]
     );
     await cliente.query('COMMIT');
     return { producto: resultado.rows[0], problema: null };

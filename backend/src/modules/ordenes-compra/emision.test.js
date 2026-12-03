@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prepararRevision, validarOrigenes } from './emision.domain.js';
 import { pdfOrden } from './ordenPdf.js';
+import { textoPdf } from '../../../test/helpers/pdfTexto.js';
 
 const proveedor = { razon_social: 'Proveedor (Lima)', ruc: '20123456789', direccion: 'Av. Perú 10' };
 const producto = { codigo_sku: 'CAT-01', activo: true, cantidad: 12, costo: '12.34',
@@ -27,14 +28,19 @@ test('informa los requisitos pendientes y respeta el mínimo configurable', () =
   assert.equal(r.avisos.length,4);
   assert.match(prepararRevision(proveedor, [],12,'0.18').avisos.join(' '), /Agrega productos/);
 });
-test('PDF multipágina conserva importes y excluye información interna', () => {
+test('PDF multipágina conserva importes y excluye información interna', async () => {
   const orden = {codigo:'OC-2026-001', fecha:'19/11/2026', total:'14808.00',
     documento_emitido:{ proveedor, pares:1200, lineas:Array(100).fill(producto), contrato:'PRIVADO' }};
-  const pdf = pdfOrden(orden).toString('latin1');
+  const buffer = await pdfOrden(orden);
+  const pdf = buffer.toString('latin1');
+  const texto = textoPdf(buffer);
   assert.ok(pdf.startsWith('%PDF-1.4'));
-  assert.match(pdf,/\/Count 5/);
-  assert.ok(pdf.includes('S/ 14808.00'));
-  assert.ok(!pdf.includes('PRIVADO'));
+  const paginas = (pdf.match(/\/Type \/Page\b/g) || []).length;
+  assert.ok(paginas > 1);
+  assert.equal((texto.match(/CÓDIGO SKU/g) || []).length, paginas);
+  assert.equal((texto.match(/CAT-01/g) || []).length, 100);
+  assert.ok(texto.includes('S/ 14,808.00'));
+  assert.ok(!texto.includes('PRIVADO'));
   const offset = Number(pdf.match(/startxref\n(\d+)/)[1]);
   assert.equal(pdf.slice(offset,offset+4),'xref');
 });

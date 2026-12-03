@@ -1,3 +1,4 @@
+import { useMensajeTemporal } from '../hooks/useMensajeTemporal'
 import { useEffect, useState } from 'react'
 
 import { obtenerMargenes, guardarMargen } from '../services/margenService'
@@ -16,7 +17,7 @@ export default function MargenesPage() {
   const [valores, setValores] = useState<Record<string, string>>({})
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState('')
-  const [mensaje, setMensaje] = useState('')
+  const [mensaje, setMensaje] = useMensajeTemporal('')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -74,7 +75,7 @@ export default function MargenesPage() {
 
   return (
     <div className="min-w-0">
-      <section className="max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section className="mx-auto w-full max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <header className="border-b border-slate-200 px-6 py-7 sm:px-10">
           <h2 className="text-xl font-bold text-slate-900">Márgenes de utilidad</h2>
           <p className="mt-1 text-slate-600">Porcentaje de utilidad por tipo de cliente</p>

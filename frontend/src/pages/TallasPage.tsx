@@ -1,3 +1,5 @@
+import { useConfirmacion } from '../components/ConfirmacionProvider'
+import { useMensajeTemporal } from '../hooks/useMensajeTemporal'
 import { useEffect, useState } from 'react'
 import {
   obtenerTallas,
@@ -11,6 +13,7 @@ const numeroValido = (valor: string) =>
   /^(?:0|[1-9]\d{0,2})(?:\.\d)?$/.test(valor) && Number(valor) > 0
 
 export default function TallasPage() {
+  const solicitarConfirmacion = useConfirmacion()
   const [tallas, setTallas] = useState<Talla[]>([])
   const [numero, setNumero] = useState('')
   const [idEditando, setIdEditando] = useState<number | null>(null)
@@ -20,7 +23,7 @@ export default function TallasPage() {
   const [busqueda, setBusqueda] = useState('')
   const [filtroEstado, setFiltroEstado] = useState('todos')
   const [error, setError] = useState('')
-  const [mensaje, setMensaje] = useState('')
+  const [mensaje, setMensaje] = useMensajeTemporal('')
 
   // Cargamos todo el catálogo para mostrar también las tallas inactivas.
   useEffect(() => {
@@ -78,7 +81,7 @@ export default function TallasPage() {
   // La operación cambia solo activo; las relaciones permanecen intactas.
   const cambiarEstado = async (talla: Talla) => {
     const nuevoEstado = !talla.activo
-    if (!window.confirm(
+    if (!await solicitarConfirmacion(
       nuevoEstado
         ? `¿Deseas activar la talla "${talla.numero_talla}"?`
         : `¿Deseas desactivar la talla "${talla.numero_talla}"?`

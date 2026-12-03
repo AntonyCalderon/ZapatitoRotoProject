@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   listarProductosSku,
   buscarProductoSkuPorId,
@@ -57,23 +56,15 @@ export async function registrarProductoSku(idModelo, idTalla, idColor) {
   const talla = validarId(idTalla, 'talla');
   const color = validarId(idColor, 'color');
 
-  // UUID v4 cabe en VARCHAR(50). La base garantiza unicidad y permite reintentar.
-  for (let intento = 0; intento < 3; intento += 1) {
-    const codigo = `SKU-${randomUUID()}`;
-    try {
-      const resultado = await crearProductoSku(modelo, talla, color, codigo);
-      verificarProblema(resultado.problema);
-      return resultado.producto;
-    } catch (error) {
-      if (error.code === '23505' && error.constraint === 'uq_sku_variante') {
-        throw errorHttp('Ya existe un SKU para esta combinación de modelo, talla y color.', 409);
-      }
-      if (error.code === '23505' && error.constraint === 'producto_sku_codigo_sku_key') {
-        if (intento < 2) continue;
-        throw errorHttp('No se pudo generar un código SKU único tras tres intentos.', 409);
-      }
-      throw error;
+  try {
+    const resultado = await crearProductoSku(modelo, talla, color);
+    verificarProblema(resultado.problema);
+    return resultado.producto;
+  } catch (error) {
+    if (error.code === '23505' && error.constraint === 'uq_sku_variante') {
+      throw errorHttp('Ya existe un SKU para esta combinación de modelo, talla y color.', 409);
     }
+    throw error;
   }
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import ModeloCombobox from './ModeloCombobox'
 import { OpIcon, soles } from './OperacionUI'
 import { obtenerCatalogoCompra, type CatalogoCompra } from '../services/lineaCompraService'
@@ -84,23 +84,25 @@ export default function AgregarProductosDialog({ cerrar, agregar }: { cerrar: ()
       {errorConsulta && <div className="ops-alert ops-alert-error" role="alert">{errorConsulta}<button type="button" className="ops-text-button" onClick={() => setIntento(n => n + 1)}>Reintentar consulta</button></div>}
       {errorSeleccion && <p className="ops-alert ops-alert-error" role="alert">{errorSeleccion}</p>}
       {!cargando && !errorConsulta && !catalogo?.variantes.length && <p className="ops-catalog-status">No hay productos disponibles. Revisa las variantes activas en Productos SKU.</p>}
-      <div className="ops-table-scroll"><table className="ops-variant-table" aria-label="Productos por agregar"><thead><tr><th>Modelo</th><th>Talla</th><th>Color</th><th className="ops-number">Cantidad</th><th className="ops-number">Costo base / par</th><th><span className="sr-only">Acciones</span></th></tr></thead><tbody>
+      <div className="ops-table-scroll"><table className="ops-variant-table" aria-label="Productos por agregar"><thead><tr><th>Modelo</th><th>Talla</th><th>Color</th><th>Cantidad</th><th>Costo base / par</th><th><span className="sr-only">Acciones</span></th></tr></thead><tbody>
         {filas.map((fila, index) => {
           const estado = estados[index]
           const costo = estado.referencia?.costo_base_vigente
-          return <tr key={fila.clave}>
-            <td><ModeloCombobox etiqueta={`Modelo de la fila ${index + 1}`} valor={fila.modelo} opciones={catalogo?.modelos.map(etiquetaModelo) ?? []} disabled={bloqueado} cambiar={valor => cambiar(fila.clave, 'modelo', valor)} descripcion={estado.problema ? `problema-fila-${fila.clave}` : undefined} />{estado.problema && <span id={`problema-fila-${fila.clave}`} className="ops-variant-error" role="alert">{estado.problema}</span>}</td>
-            <td><select aria-label={`Talla de la fila ${index + 1}`} value={fila.talla} disabled={bloqueado} onChange={e => cambiar(fila.clave, 'talla', e.target.value)}><option value="">Elegir</option>{catalogo?.tallas.map(t => <option key={t.id_talla} value={t.id_talla}>{formatearTalla(t.numero_talla)}</option>)}</select></td>
-            <td><select aria-label={`Color de la fila ${index + 1}`} value={fila.color} disabled={bloqueado} onChange={e => cambiar(fila.clave, 'color', e.target.value)}><option value="">Elegir color</option>{catalogo?.colores.map(c => <option key={c.id_color} value={c.id_color}>{c.nombre_color}</option>)}</select></td>
-            <td><input aria-label={`Cantidad de la fila ${index + 1}`} type="number" min={1} max={100000} step={1} value={fila.cantidad} placeholder="0" disabled={bloqueado} onChange={e => cambiar(fila.clave, 'cantidad', e.target.value)} /></td>
+          const descripcion = estado.problema ? `problema-fila-${fila.clave}` : undefined
+          return <Fragment key={fila.clave}><tr>
+            <td><ModeloCombobox etiqueta={`Modelo de la fila ${index + 1}`} valor={fila.modelo} opciones={catalogo?.modelos.map(etiquetaModelo) ?? []} disabled={bloqueado} cambiar={valor => cambiar(fila.clave, 'modelo', valor)} descripcion={descripcion} /></td>
+            <td><select aria-label={`Talla de la fila ${index + 1}`} aria-describedby={descripcion} value={fila.talla} disabled={bloqueado} onChange={e => cambiar(fila.clave, 'talla', e.target.value)}><option value="">Elegir</option>{catalogo?.tallas.map(t => <option key={t.id_talla} value={t.id_talla}>{formatearTalla(t.numero_talla)}</option>)}</select></td>
+            <td><select aria-label={`Color de la fila ${index + 1}`} aria-describedby={descripcion} value={fila.color} disabled={bloqueado} onChange={e => cambiar(fila.clave, 'color', e.target.value)}><option value="">Elegir color</option>{catalogo?.colores.map(c => <option key={c.id_color} value={c.id_color}>{c.nombre_color}</option>)}</select></td>
+            <td><input aria-label={`Cantidad de la fila ${index + 1}`} aria-describedby={descripcion} type="number" min={1} max={100000} step={1} value={fila.cantidad} placeholder="0" disabled={bloqueado} onChange={e => cambiar(fila.clave, 'cantidad', e.target.value)} /></td>
             <td><span className={`ops-variant-cost ${costo == null ? 'is-pending' : ''}`}>{!fila.modelo || !fila.talla ? 'Por seleccionar' : estado.referencia ? costo == null ? 'Sin costo registrado' : soles(costo) : 'No disponible'}</span></td>
             <td><button type="button" className="ops-icon-button" aria-label={`Quitar fila ${index + 1}`} disabled={filas.length === 1} onClick={() => { setFilas(fs => fs.filter(f => f.clave !== fila.clave)); setErrorSeleccion('') }}><OpIcon name="quitar" /></button></td>
-          </tr>
+          </tr><tr className="ops-variant-feedback"><td colSpan={6}>
+            <div id={`problema-fila-${fila.clave}`} className="ops-variant-error" role={estado.problema ? 'alert' : undefined}>{estado.problema}</div>
+          </td></tr></Fragment>
         })}
       </tbody></table></div>
       <button type="button" className="ops-btn ops-btn-accent ops-add-variant" disabled={bloqueado} onClick={() => setFilas(fs => [...fs, vacia(siguiente.current++)])}><OpIcon name="mas" />Agregar otra fila</button>
-      {incompletas && <p className="ops-variant-help">Completa modelo, talla, color y cantidad en cada fila utilizada.</p>}
-      <div className="ops-variants-summary"><span>Costo base de consulta · Solo lectura</span><span aria-live="polite">{validas.length} {validas.length === 1 ? 'línea' : 'líneas'} · {validas.reduce((suma, e) => suma + e.cantidad, 0)} pares</span></div>
+      <div className="ops-variants-summary"><span aria-live="polite">{validas.length} {validas.length === 1 ? 'línea' : 'líneas'} · {validas.reduce((suma, e) => suma + e.cantidad, 0)} pares</span></div>
     </div>
     <div className="ops-card-actions"><button type="button" className="ops-btn" onClick={cerrar}>Volver al borrador</button><button type="button" className="ops-btn ops-btn-primary" disabled={bloqueado || !validas.length || incompletas} onClick={seleccionar}><OpIcon name="mas" />Agregar a la solicitud</button></div>
   </div></div>
