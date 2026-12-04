@@ -1,5 +1,5 @@
 import pool from '../../config/database.js';
-import { calcularCostoAdquisicion } from '../compras/calculoCostoAdquisicion.js';
+import { calcularImportes } from '../../shared/calculoImportes.js';
 
 const catalogoActivo = 'p.activo AND m.activo AND co.activo AND t.activo';
 const desdeCatalogo = `
@@ -198,11 +198,11 @@ export async function recalcularPreciosVenta(conexion, idOrden, persistir = true
     if (nueva.motivo) throw errorVenta(409, nueva.motivo);
   }
 
-  // Se comparte el redondeo de soles e IGV de Compras para sumar importes exactos.
-  const resumen = calcularCostoAdquisicion(lineas.map(linea => ({
+  // Regla comercial: costo completo (incluye IGV de compra) + utilidad; después IGV de venta.
+  const resumen = calcularImportes(lineas.map(linea => ({
     cantidad: linea.cantidad,
     costoUnitario: linea.precio_unitario
-  })), configuracion.tasa ?? '0');
+  })), configuracion.tasa ?? '0', { igvIncluido: false });
   const totales = configuracion.tasa === null || resumen.total === null
     ? { subtotal: null, igv: null, total: null }
     : { subtotal: resumen.subtotalConocido, igv: resumen.igv, total: resumen.total };

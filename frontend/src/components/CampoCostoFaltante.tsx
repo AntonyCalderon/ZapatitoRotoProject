@@ -64,6 +64,7 @@ export default function CampoCostoFaltante({ idSku, actualizarResumen }: CampoCo
         <FormField
           id={idCampo}
           label={`Costo en soles para el SKU ${idSku}`}
+          placeholder="Costo con IGV incluido"
           inputMode="decimal"
           value={importe}
           error={error}

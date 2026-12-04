@@ -129,7 +129,7 @@ export default function CompraEditorPage() {
       const cambios = revision.lineas.filter(l => l.anterior !== null && l.anterior !== l.costo)
         .map(l => l.codigo_sku + ': S/ ' + l.anterior + ' → S/ ' + l.costo)
       const resumen = [revision.proveedor?.razon_social, revision.pares + ' pares',
-        'Subtotal S/ ' + revision.subtotal, 'IGV S/ ' + revision.igv, 'Total S/ ' + revision.total,
+        'Total de compra (IGV incluido) S/ ' + revision.total,
         ...cambios, '¿Confirmas la emisión de la orden?'].join('\n')
       if (!await solicitarConfirmacion(resumen)) return
       await confirmarEmision(id, revision.version, [])
@@ -180,7 +180,6 @@ export default function CompraEditorPage() {
             <div><span>Líneas de producto</span><strong>{lineas.length}</strong></div>
             {resumen && <>
               <div><span>{resumen.total === null ? 'Subtotal conocido' : 'Subtotal'}</span><strong>{soles(resumen.subtotalConocido)}</strong></div>
-              <div><span>IGV</span><strong>{resumen.igv === null ? 'Por calcular' : soles(resumen.igv)}</strong></div>
             </>}
             <div className="ops-grand-total">
               <span>Total de adquisición</span>

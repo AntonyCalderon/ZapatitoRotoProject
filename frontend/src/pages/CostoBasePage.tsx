@@ -264,7 +264,7 @@ export default function CostoBasePage() {
                 htmlFor="importe"
                 className="mb-2 block font-semibold text-slate-800"
               >
-                Costo base de compra (S/)
+                Costo base de compra con IGV (S/)
               </label>
   
               <input

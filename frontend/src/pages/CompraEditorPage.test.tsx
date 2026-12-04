@@ -40,8 +40,8 @@ function api({ falloNotas = false, falloCarga = false, costoInicial = 200 }: { f
       const subtotal = calculadas.reduce((suma, fila) => suma + Number(fila.importe), 0)
       return json({
         lineas: calculadas, subtotalConocido: subtotal.toFixed(2),
-        igv: costo === null ? null : (subtotal * 0.18).toFixed(2),
-        total: costo === null ? null : (subtotal * 1.18).toFixed(2)
+        igv: costo === null ? null : (subtotal - subtotal / 1.18).toFixed(2),
+        total: costo === null ? null : subtotal.toFixed(2), costosIncluyenIgv: true
       })
     }
     if (path === '/api/compras/costos-faltantes/1' && init?.method === 'POST') {
@@ -95,7 +95,7 @@ describe('Flujo integrado de Compras', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/ordenes-compra/7', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ observacion: 'Pedido prioritario' }) }))
     expect(screen.getByRole('button', { name: 'Guardar borrador' })).toBeDisabled()
   })
-  it('muestra el total pendiente y recalcula el IGV y los importes antes de guardar el borrador', async () => {
+  it('muestra el total pendiente y usa el costo con IGV incluido sin añadir impuesto', async () => {
     const fetchMock = api({ costoInicial: null })
     vi.stubGlobal('fetch', fetchMock)
     mostrar()
@@ -112,8 +112,8 @@ describe('Flujo integrado de Compras', () => {
     fireEvent.change(costo, { target: { value: '180' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar costo' }))
 
-    await waitFor(() => expect(resumen.getByText('IGV').nextElementSibling).toHaveTextContent('388.80'))
-    expect(resumen.getByText('Total de adquisición').nextElementSibling).toHaveTextContent('2,548.80')
+    await waitFor(() => expect(resumen.getByText('Total de adquisición').nextElementSibling).toHaveTextContent('2,160.00'))
+    expect(resumen.queryByText('IGV')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Guardar borrador' })).toBeEnabled()
     expect(fetchMock.mock.calls.some(([url, init]) => String(url).endsWith('/detalles') && init?.method === 'POST')).toBe(false)
   })

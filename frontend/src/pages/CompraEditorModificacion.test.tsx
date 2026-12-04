@@ -26,7 +26,7 @@ function mostrar({fallaSegunda=false,estado='BORRADOR'}={}){
     if(path==='/api/compras/ordenes/7/resumen-costos'){
       const {lineas:pedidas}=JSON.parse(String(init?.body)) as {lineas:{id_sku:number;cantidad:number}[]}
       const subtotal=pedidas.reduce((s,l)=>s+l.cantidad*200,0)
-      return json({lineas:pedidas.map(l=>({idSku:l.id_sku,cantidad:l.cantidad,costoUnitario:'200.00',importe:(l.cantidad*200).toFixed(2)})),subtotalConocido:subtotal.toFixed(2),igv:(subtotal*.18).toFixed(2),total:(subtotal*1.18).toFixed(2)})
+      return json({lineas:pedidas.map(l=>({idSku:l.id_sku,cantidad:l.cantidad,costoUnitario:'200.00',importe:(l.cantidad*200).toFixed(2)})),subtotalConocido:subtotal.toFixed(2),igv:(subtotal-subtotal/1.18).toFixed(2),total:subtotal.toFixed(2),costosIncluyenIgv:true})
     }
     throw Error('Ruta inesperada '+path)
   })
@@ -35,10 +35,10 @@ function mostrar({fallaSegunda=false,estado='BORRADOR'}={}){
   return peticion
 }
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals()})
-it('habilita edición, guarda con PATCH y recalcula el resumen con IGV',async()=>{
+it('habilita edición, guarda con PATCH y conserva el IGV incluido en el costo',async()=>{
   const p=mostrar();fireEvent.click(await screen.findByRole('button',{name:'Modificar borrador'}))
   fireEvent.change(screen.getByLabelText('Cantidad de Threshold, talla 40, Negro'),{target:{value:'7'}})
-  await waitFor(()=>expect(screen.getByText('Total de adquisición').nextElementSibling).toHaveTextContent('2,124.00'))
+  await waitFor(()=>expect(screen.getByText('Total de adquisición').nextElementSibling).toHaveTextContent('1,800.00'))
   fireEvent.click(screen.getByRole('button',{name:'Guardar borrador'}));await screen.findByText('Borrador guardado correctamente.')
   expect(p).toHaveBeenCalledWith('/api/ordenes-compra/7/detalles/101',expect.objectContaining({method:'PATCH',body:JSON.stringify({cantidad:7,cantidad_anterior:4})}))
   expect(screen.getByRole('button',{name:'Guardar borrador'})).toBeDisabled()

@@ -59,3 +59,27 @@ test('las órdenes anteriores sin desglose de IGV conservan su total sin inventa
   assert.equal(texto.includes('Subtotal'), false);
   assert.equal(texto.includes('IGV'), false);
 });
+
+test('una compra nueva muestra solo su total incluido y una antigua conserva su desglose', async () => {
+  const orden = { codigo: 'OC-PRUEBA', fecha: '04/12/2026', total: '440.00', documento_emitido: {
+    proveedor: { razon_social: 'Proveedor de prueba', ruc: '20999999991', direccion: 'Av. Perú 123' },
+    pares: 2, costosIncluyenIgv: true, subtotal: '372.88', igv: '67.12',
+    lineas: [{ codigo_sku: 'COL-MAR-39', nombre_modelo: 'Colorado', nombre_color: 'Marrón',
+      numero_talla: '39', cantidad: 2, costo: '220.00', importe: '440.00' }]
+  } };
+  const copia = structuredClone(orden);
+  const nuevo = textoPdf(await pdfOrden(orden));
+  assert.match(nuevo, /incluyen IGV/);
+  assert.match(nuevo, /Total\s+S\/ 440\.00/);
+  assert.equal(nuevo.includes('S/ 67.12'), false);
+  assert.equal(nuevo.includes('Subtotal'), false);
+  const anterior = structuredClone(orden);
+  delete anterior.documento_emitido.costosIncluyenIgv;
+  anterior.total = '519.20';
+  anterior.documento_emitido.subtotal = '440.00';
+  anterior.documento_emitido.igv = '79.20';
+  const legado = textoPdf(await pdfOrden(anterior));
+  assert.match(legado, /Total\s+S\/ 519\.20/);
+  assert.match(legado, /IGV\s+S\/ 79\.20/);
+  assert.deepEqual(orden, copia);
+});

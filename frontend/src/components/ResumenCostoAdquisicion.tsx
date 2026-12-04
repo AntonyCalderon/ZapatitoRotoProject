@@ -12,6 +12,8 @@ export interface DatosResumenCostoAdquisicion {
   subtotalConocido: string
   igv: string | null
   total: string | null
+  baseImponible?: string | null
+  costosIncluyenIgv?: boolean
 }
 
 interface ResumenCostoAdquisicionProps {
@@ -20,7 +22,7 @@ interface ResumenCostoAdquisicionProps {
 }
 
 export default function ResumenCostoAdquisicion({ resumen, actualizarResumen }: ResumenCostoAdquisicionProps) {
-  const { lineas, subtotalConocido, igv, total } = resumen
+  const { lineas, subtotalConocido, total } = resumen
 
   return (
     <section aria-label="Resumen de costos de adquisición"
@@ -72,10 +74,6 @@ export default function ResumenCostoAdquisicion({ resumen, actualizarResumen }: 
               <div className="flex justify-between gap-3">
                 <dt>{total === null ? 'Subtotal conocido' : 'Subtotal'}</dt>
                 <dd>S/ {subtotalConocido}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt>IGV</dt>
-                <dd>{igv === null ? 'Por calcular' : `S/ ${igv}`}</dd>
               </div>
               <div className="flex justify-between gap-3 border-t border-slate-200 pt-2 font-semibold">
                 <dt>Total de adquisición</dt>
