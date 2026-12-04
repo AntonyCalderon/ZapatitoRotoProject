@@ -19,7 +19,7 @@ test('conserva el subtotal conocido y oculta el total definitivo mientras falte 
   const totales = within(screen.getByRole('status'))
   expect(totales.getByText('Subtotal conocido')).toBeInTheDocument()
   expect(totales.getByText('S/ 390.00')).toBeInTheDocument()
-  expect(totales.getByText('Por calcular')).toBeInTheDocument()
+  expect(totales.queryByText('IGV')).not.toBeInTheDocument()
   expect(totales.getByText('Pendiente')).toBeInTheDocument()
   expect(screen.getByText('Falta costo')).toBeInTheDocument()
 
@@ -27,13 +27,13 @@ test('conserva el subtotal conocido y oculta el total definitivo mientras falte 
     <ResumenCostoAdquisicion resumen={{
       lineas: [lineaConCosto, { idSku: 3, cantidad: 1, costoUnitario: '190.00', importe: '190.00' }],
       subtotalConocido: '580.00',
-      igv: '104.40',
-      total: '684.40',
+      igv: '88.47',
+      total: '580.00',
     }} />,
   )
 
-  expect(totales.getByText('S/ 104.40')).toBeInTheDocument()
-  expect(totales.getByText('S/ 684.40')).toBeInTheDocument()
+  expect(totales.queryByText('IGV')).not.toBeInTheDocument()
+  expect(totales.getByText('Total de adquisición').nextElementSibling).toHaveTextContent('S/ 580.00')
   expect(totales.queryByText('Pendiente')).not.toBeInTheDocument()
 })
 

@@ -14,12 +14,13 @@ test('consolida solo referencias válidas y admite reposición sin referencia', 
   assert.throws(() => validarOrigenes(null), {status:400});
 });
 
-test('12 pares con costos vigentes y con IGV', () => {
+test('emite usando el costo con IGV incluido sin añadir impuesto al total', () => {
   const r = prepararRevision(proveedor, [producto], 12, '0.18');
   assert.deepEqual(r.avisos, []);
-  assert.equal(r.subtotal,'148.08');
-  assert.equal(r.igv,'26.65');
-  assert.equal(r.total,'174.73');
+  assert.equal(r.subtotal,'125.49');
+  assert.equal(r.igv,'22.59');
+  assert.equal(r.total,'148.08');
+  assert.equal(r.costosIncluyenIgv, true);
   assert.notEqual(r.version, prepararRevision(proveedor, [{ ...producto, costo:'13.00', importe:'156.00' }],12,'0.18').version);
 });
 test('informa los requisitos pendientes y respeta el mínimo configurable', () => {

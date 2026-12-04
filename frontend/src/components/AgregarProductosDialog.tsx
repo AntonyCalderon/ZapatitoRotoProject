@@ -84,7 +84,7 @@ export default function AgregarProductosDialog({ cerrar, agregar }: { cerrar: ()
       {errorConsulta && <div className="ops-alert ops-alert-error" role="alert">{errorConsulta}<button type="button" className="ops-text-button" onClick={() => setIntento(n => n + 1)}>Reintentar consulta</button></div>}
       {errorSeleccion && <p className="ops-alert ops-alert-error" role="alert">{errorSeleccion}</p>}
       {!cargando && !errorConsulta && !catalogo?.variantes.length && <p className="ops-catalog-status">No hay productos disponibles. Revisa las variantes activas en Productos SKU.</p>}
-      <div className="ops-table-scroll"><table className="ops-variant-table" aria-label="Productos por agregar"><thead><tr><th>Modelo</th><th>Talla</th><th>Color</th><th>Cantidad</th><th>Costo base / par</th><th><span className="sr-only">Acciones</span></th></tr></thead><tbody>
+      <div className="ops-table-scroll"><table className="ops-variant-table" aria-label="Productos por agregar"><thead><tr><th>Modelo</th><th>Talla</th><th>Color</th><th>Cantidad</th><th>Costo / par (IGV incl.)</th><th><span className="sr-only">Acciones</span></th></tr></thead><tbody>
         {filas.map((fila, index) => {
           const estado = estados[index]
           const costo = estado.referencia?.costo_base_vigente

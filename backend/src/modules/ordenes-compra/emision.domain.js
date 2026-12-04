@@ -31,8 +31,9 @@ export function prepararRevision(proveedor, lineas, minimo, tasaIgv) {
   if (costos && Number(costos.total) >= 1e10) avisos.push('El importe supera el máximo de la orden.');
   const revision = { proveedor, pares, minimo, avisos,
     lineas: lineas.map((l,i) => ({ ...l, importe: costos?.lineas[i].importe ?? null })),
+    costosIncluyenIgv: true,
     tasaIgv, igv: costos?.igv ?? null,
-    subtotal: costos?.subtotalConocido ?? null,
+    subtotal: costos?.baseImponible ?? null,
     total: avisos.length ? null : costos.total };
   const version = createHash('sha256').update(JSON.stringify(revision)).digest('hex');
   return { ...revision, version };

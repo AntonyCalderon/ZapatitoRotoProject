@@ -2,15 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { calcularCostoAdquisicion } from './calculoCostoAdquisicion.js';
 
-test('calcula el ejemplo de HU03 y recalcula al cambiar la cantidad', () => {
+test('el costo base incluye IGV y el total de compra solo multiplica pares por costo', () => {
   const calcular = (cantidad) => calcularCostoAdquisicion([{ cantidad, costoUnitario: '180.00' }], '0.18');
   assert.deepEqual(calcular(12), {
     lineas: [{ cantidad: 12, costoUnitario: '180.00', importe: '2160.00' }],
     subtotalConocido: '2160.00',
-    igv: '388.80',
-    total: '2548.80'
+    igv: '329.49',
+    total: '2160.00',
+    baseImponible: '1830.51',
+    costosIncluyenIgv: true
   });
-  assert.equal(calcular(13).total, '2761.20');
+  assert.equal(calcular(13).total, '2340.00');
 });
 
 test('conserva los importes conocidos mientras falta un costo', () => {
@@ -31,13 +33,22 @@ test('rechaza costos inválidos antes de calcular', () => {
   }
 });
 
-test('aplica la tasa configurada al subtotal y redondea al céntimo', () => {
+test('desglosa el impuesto incluido y redondea sin aumentar el total', () => {
   const resultado = calcularCostoAdquisicion([
     { cantidad: 1, costoUnitario: '0.02' },
     { cantidad: 1, costoUnitario: '0.03' }
   ], '0.1000');
 
   assert.equal(resultado.subtotalConocido, '0.05');
-  assert.equal(resultado.igv, '0.01');
-  assert.equal(resultado.total, '0.06');
+  assert.equal(resultado.igv, '0.00');
+  assert.equal(resultado.total, '0.05');
+  assert.equal(resultado.baseImponible, '0.05');
+});
+
+test('dos pares de 220 cuestan 440 y cuatro de 200 cuestan 800', () => {
+  for (const [cantidad, costoUnitario, total] of [[2, '220.00', '440.00'], [4, '200.00', '800.00']]) {
+    const resultado = calcularCostoAdquisicion([{ cantidad, costoUnitario }], '0.18');
+    assert.equal(resultado.total, total);
+    assert.equal(Number(resultado.baseImponible) + Number(resultado.igv), Number(total));
+  }
 });

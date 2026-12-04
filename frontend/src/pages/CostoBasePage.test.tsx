@@ -26,7 +26,7 @@ async function abrir(costo: string | null = null) {
 it('muestra el error solo al rechazar un importe no positivo y permite corregirlo', async () => {
   await abrir()
   expect(screen.queryByText(/El costo debe ser mayor que cero/)).not.toBeInTheDocument()
-  const importe = screen.getByLabelText('Costo base de compra (S/)')
+  const importe = screen.getByLabelText('Costo base de compra con IGV (S/)')
   for (const valor of ['-10', '0']) {
     fireEvent.change(importe, { target: { value: valor } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar costo' }))
@@ -49,7 +49,7 @@ it('avisa de una combinación existente con un único texto breve', async () => 
 it('retira el éxito a los tres segundos sin mostrar una advertencia tras registrar', async () => {
   await abrir()
   vi.mocked(registrarCosto).mockResolvedValue({ costo: { costo_vigente: '70.00' } })
-  fireEvent.change(screen.getByLabelText('Costo base de compra (S/)'), { target: { value: '70.00' } })
+  fireEvent.change(screen.getByLabelText('Costo base de compra con IGV (S/)'), { target: { value: '70.00' } })
   vi.useFakeTimers()
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Guardar costo' })) })
   expect(screen.getByRole('status')).toHaveTextContent('Costo base registrado correctamente.')

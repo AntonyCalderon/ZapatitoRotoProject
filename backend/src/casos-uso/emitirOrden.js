@@ -54,7 +54,7 @@ export async function procesarEmision(idOrden, idUsuario, confirmacion) {
     await db.query(`UPDATE orden_compra SET estado='EMITIDA', codigo=$2, id_usuario_emisor=$3,
       fecha_emision=now(), subtotal=$6, total=$4, documento_emitido=$5
       WHERE id_orden_compra=$1`, [id, codigo, idUsuario, revision.total,
-      JSON.stringify({ proveedor: revision.proveedor, lineas: revision.lineas, pares: revision.pares, subtotal: revision.subtotal, igv: revision.igv, tasaIgv: revision.tasaIgv }),
+      JSON.stringify({ proveedor: revision.proveedor, lineas: revision.lineas, pares: revision.pares, subtotal: revision.subtotal, igv: revision.igv, tasaIgv: revision.tasaIgv, costosIncluyenIgv: revision.costosIncluyenIgv }),
       revision.subtotal]);
     await db.query('COMMIT');
     return { codigo };
