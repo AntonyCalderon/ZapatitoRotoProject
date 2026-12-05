@@ -6,6 +6,7 @@ Configura Express, registra las rutas HTTP e inicia el servidor.
 */
 
 import express from 'express';
+import helmet from 'helmet';
 import inventarioRoutes from './modules/almacen/inventario.routes.js';
 import recepcionRoutes from './modules/almacen/recepcion.routes.js';
 import { instalarErroresApi } from './middlewares/erroresApi.js';
@@ -41,8 +42,26 @@ import lineaCompraRoutes from './modules/lineas-compra/lineaCompra.routes.js';
 
 const app = express();
 
+
+
+const esProduccion = process.env.NODE_ENV === 'production';
+
+app.disable('x-powered-by');
+
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      upgradeInsecureRequests: esProduccion ? [] : null
+    }
+  },
+  strictTransportSecurity: esProduccion
+    ? { maxAge: 31536000, includeSubDomains: false }
+    : false
+}));
+
 // Permite interpretar solicitudes que contienen JSON.
 app.use(express.json());
+
 
 // para el inicio de sesion este pertenece a modulos perooooo especificamente a auth
 // Primero habilitamos las sesiones.
