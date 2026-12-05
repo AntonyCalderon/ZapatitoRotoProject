@@ -1,10 +1,12 @@
 import { rateLimit } from 'express-rate-limit';
+import { claveLoginPorIp } from '../config/proxy.js';
 
-// Usa req.ip de Express: no leer X-Forwarded-For directamente ni confiar en cualquier proxy.
+// En local usa req.ip; en Railway usa la IP validada del ingreso público.
 // El contador vive en este proceso; varias instancias necesitarán un almacén compartido.
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
+  keyGenerator: claveLoginPorIp,
   skipSuccessfulRequests: true,
   requestWasSuccessful: (_req, res) => res.statusCode === 200,
   standardHeaders: 'draft-8',

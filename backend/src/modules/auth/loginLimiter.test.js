@@ -42,9 +42,10 @@ async function servidor(t, { proxy = false } = {}) {
   return {
     app,
     pedir: (ruta, opciones) => fetch(url + ruta, opciones),
-    login: ({ clave = 'incorrecta', correo = 'ventas@qa.invalid', ip } = {}) => fetch(url + '/login', {
+    login: ({ clave = 'incorrecta', correo = 'ventas@qa.invalid', ip, ipReal } = {}) => fetch(url + '/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(ip ? { 'X-Forwarded-For': ip } : {}) },
+      headers: { 'Content-Type': 'application/json', ...(ip ? { 'X-Forwarded-For': ip } : {}),
+        ...(ipReal ? { 'X-Real-IP': ipReal } : {}) },
       body: JSON.stringify({ correo, password: clave })
     })
   };
@@ -109,6 +110,8 @@ test('no permite eludir el límite cambiando X-Forwarded-For sin proxy confiable
   for (let i = 0; i < 5; i++) await login();
   assert.equal((await login({ ip: '203.0.113.10' })).status, 429);
   assert.equal((await login({ ip: '203.0.113.20' })).status, 429);
+  assert.equal((await login({ ipReal: '203.0.113.10' })).status, 429);
+  assert.equal((await login({ ipReal: '203.0.113.20' })).status, 429);
   assert.equal(consultas, 5);
 });
 

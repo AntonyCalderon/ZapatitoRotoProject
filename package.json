@@ -1,0 +1,22 @@
+{
+  "name": "zapatito-roto-project",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplicación web y API de AyM Shafety bajo un mismo dominio",
+  "engines": {
+    "node": "24.x",
+    "npm": "11.x"
+  },
+  "packageManager": "npm@11.19.1",
+  "scripts": {
+    "postinstall": "npm ci --prefix backend --include=dev && npm ci --prefix frontend --include=dev",
+    "build": "npm run build --prefix frontend",
+    "start": "npm start --prefix backend",
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "test:backend": "npm test --prefix backend",
+    "test:frontend": "npm test --prefix frontend",
+    "test:production": "node backend/scripts/probarProduccion.mjs",
+    "test": "npm run test:backend && npm run test:frontend && npm run test:production"
+  }
+}

@@ -36,3 +36,7 @@ postman/
 
 # Referencias visuales locales
 referencias/
+
+# Scripts manuales de prueba del backend
+/backend/src/test*.js
+/backend/src/modules/modelos/test*.js

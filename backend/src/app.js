@@ -7,6 +7,10 @@ Configura Express, registra las rutas HTTP e inicia el servidor.
 
 import express from 'express';
 import helmet from 'helmet';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { configurarProxy } from './config/proxy.js';
+import { servirFrontendProduccion } from './middlewares/frontendProduccion.js';
 import inventarioRoutes from './modules/almacen/inventario.routes.js';
 import recepcionRoutes from './modules/almacen/recepcion.routes.js';
 import { instalarErroresApi } from './middlewares/erroresApi.js';
@@ -41,10 +45,8 @@ import proveedorRoutes from './modules/proveedores/proveedor.routes.js';
 import lineaCompraRoutes from './modules/lineas-compra/lineaCompra.routes.js';
 
 const app = express();
-
-
-
 const esProduccion = process.env.NODE_ENV === 'production';
+configurarProxy(app);
 
 app.disable('x-powered-by');
 
@@ -116,9 +118,16 @@ app.use('/api/almacen', inventarioRoutes);
 
 instalarErroresApi(app);
 
+if (esProduccion) servirFrontendProduccion(app);
+
+export default app;
+
 // Puerto donde escuchará el backend.
 const PORT = Number(process.env.PORT || 3000);
 
-app.listen(PORT, () => {
-  console.log(`Backend ejecutándose en http://localhost:${PORT}`);
-});
+// Importar la aplicación en una prueba no abre un puerto ni inicia otro servidor.
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Backend escuchando en 0.0.0.0:${PORT}`);
+  });
+}
