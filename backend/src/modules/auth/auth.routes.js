@@ -6,11 +6,12 @@ import {
   cambiarPasswordController
 } from './auth.controller.js';
 import { autenticarSesion } from '../../middlewares/autorizarRoles.js';
+import { loginLimiter } from '../../middlewares/loginLimiter.js';
 
 const router = Router();
 
 // El formulario enviará aquí las credenciales.
-router.post('/login', login);
+router.post('/login', loginLimiter, login);
 
 // Consulta la sesión actual.
 router.get('/me', obtenerSesion);
